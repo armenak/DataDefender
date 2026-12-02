@@ -53,6 +53,7 @@ public class Table {
     private List<String> primaryKeys;
 
     @XmlElements({
+        @XmlElement(name = "delete", type = Delete.class),
         @XmlElement(name = "anonymize", type = Anonymize.class)
     })
     private List<TableOperation> operations = new ArrayList<>();

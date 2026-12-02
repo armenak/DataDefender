@@ -23,6 +23,7 @@ import com.strider.datadefender.database.metadata.TableMetaData;
 import com.strider.datadefender.database.metadata.TableMetaData.ColumnMetaData;
 import com.strider.datadefender.requirement.Anonymize;
 import com.strider.datadefender.requirement.Column;
+import com.strider.datadefender.requirement.Delete;
 import com.strider.datadefender.requirement.Exclude;
 import com.strider.datadefender.requirement.Requirement;
 import com.strider.datadefender.requirement.Table;
@@ -131,13 +132,48 @@ public class DatabaseAnonymizer implements IAnonymizer {
         query
             .append(StringUtils.join(columns, ", "))
             .append(" FROM ")
-            .append(table.getName());
+            .append(table.getName())
+            .append(getWhereClause(anonymize.getWhere(), anonymize.getExclusions(), params));
 
-        if (!StringUtils.isBlank(anonymize.getWhere())) {
-            query.append(" WHERE (").append(anonymize.getWhere());
+        final PreparedStatement stmt = dbFactory.getConnection().prepareStatement(
+                query.toString(),
+                ResultSet.TYPE_FORWARD_ONLY,
+                ResultSet.CONCUR_UPDATABLE
+        );
+        if (dbFactory.getVendorName().equalsIgnoreCase("mysql")) {
+            stmt.setFetchSize(Integer.MIN_VALUE);
         }
 
-        final List<Exclude> exclusions = anonymize.getExclusions();
+        int paramIndex = 1;
+        for (final String param : params) {
+            stmt.setString(paramIndex, param);
+            ++paramIndex;
+        }
+
+        log.debug("Querying for: " + query.toString());
+        if (!params.isEmpty()) {
+            log.debug("\t - with parameters: " + StringUtils.join(params, ','));
+        }
+
+        return stmt;
+    }
+
+    /**
+     * Builds a " WHERE (...)" clause from a raw where condition and a list of
+     * exclusions, adding bound values to params in placeholder order.
+     *
+     * @param where
+     * @param exclusions
+     * @param params
+     * @return the clause, or an empty string if there are no conditions
+     */
+    private String getWhereClause(final String where, final List<Exclude> exclusions, final List<String> params) {
+
+        final StringBuilder query = new StringBuilder();
+        if (!StringUtils.isBlank(where)) {
+            query.append(" WHERE (").append(where);
+        }
+
         if (exclusions != null) {
             String separator = " WHERE (";
             if (query.indexOf(" WHERE (") != -1) {
@@ -206,28 +242,50 @@ public class DatabaseAnonymizer implements IAnonymizer {
         if (query.indexOf(" WHERE (") != -1) {
             query.append(')');
         }
+        return query.toString();
+    }
 
-        final PreparedStatement stmt = dbFactory.getConnection().prepareStatement(
-                query.toString(),
-                ResultSet.TYPE_FORWARD_ONLY,
-                ResultSet.CONCUR_UPDATABLE
-        );
-        if (dbFactory.getVendorName().equalsIgnoreCase("mysql")) {
-            stmt.setFetchSize(Integer.MIN_VALUE);
+    /**
+     * Runs a DELETE for the rows matched by the passed delete operation.
+     *
+     * @param table
+     * @param delete
+     * @throws DatabaseException
+     */
+    private void deleteRows(final Table table, final Delete delete) throws DatabaseException {
+
+        final List<String> params = new LinkedList<>();
+        final String whereClause = getWhereClause(delete.getWhere(), delete.getExclusions(), params);
+        // Exclusions with no comparison attributes produce no SQL, which
+        // would otherwise turn into an unconditional delete.
+        if (!delete.isAll() && whereClause.isEmpty()) {
+            throw new DatabaseException(
+                "Refusing to delete all rows from table " + table.getName()
+                + " without all=\"true\" on its <delete>"
+            );
         }
 
-        int paramIndex = 1;
-        for (final String param : params) {
-            stmt.setString(paramIndex, param);
-            ++paramIndex;
-        }
-
-        log.debug("Querying for: " + query.toString());
+        final String sql = "DELETE FROM " + table.getName() + whereClause;
+        log.info("Table [{}]. Deleting rows ...", table.getName());
+        log.debug("Deleting with: {}", sql);
         if (!params.isEmpty()) {
-            log.debug("\t - with parameters: " + StringUtils.join(params, ','));
+            log.debug("\t - with parameters: {}", StringUtils.join(params, ','));
         }
 
-        return stmt;
+        final Connection updateCon = dbFactory.getUpdateConnection();
+        try (PreparedStatement stmt = updateCon.prepareStatement(sql)) {
+            int paramIndex = 1;
+            for (final String param : params) {
+                stmt.setString(paramIndex, param);
+                ++paramIndex;
+            }
+            final int deleted = stmt.executeUpdate();
+            updateCon.commit();
+            log.info("Table [{}]. Deleted {} rows", table.getName(), deleted);
+        } catch (SQLException ex) {
+            log.error(ex.toString());
+            throw new DatabaseException("Exception deleting from table " + table.getName(), ex);
+        }
     }
 
     /**
@@ -520,7 +578,9 @@ public class DatabaseAnonymizer implements IAnonymizer {
         log.info("Anonymizing data for project: {} version: {}", requirement.getProject(), requirement.getVersion());
         for (final Table reqTable : requirement.getFilteredTables(tables)) {
             for (final TableOperation operation : reqTable.getOperations()) {
-                if (operation instanceof Anonymize) {
+                if (operation instanceof Delete) {
+                    deleteRows(reqTable, (Delete) operation);
+                } else if (operation instanceof Anonymize) {
                     anonymizeTable(reqTable, (Anonymize) operation);
                 } else {
                     throw new IllegalStateException(

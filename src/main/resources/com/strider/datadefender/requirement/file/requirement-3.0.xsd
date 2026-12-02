@@ -45,6 +45,14 @@
       <xs:element ref="columns"/>
     </xs:sequence>
   </xs:complexType>
+  <!-- all="true" excluding where/exclusions is checked in Delete#validate -->
+  <xs:complexType name="delete">
+    <xs:sequence>
+      <xs:element name="where" type="xs:string" minOccurs="0"/>
+      <xs:element name="exclusions" type="table-exclusions" minOccurs="0"/>
+    </xs:sequence>
+    <xs:attribute name="all" type="xs:boolean" default="false"/>
+  </xs:complexType>
 
   <xs:element name="tables">
     <xs:complexType>
@@ -59,6 +67,7 @@
       <xs:sequence>
         <xs:element ref="primary-key" minOccurs="0"/>
         <xs:choice maxOccurs="unbounded">
+          <xs:element name="delete" type="delete"/>
           <xs:element name="anonymize" type="anonymize"/>
         </xs:choice>
       </xs:sequence>
