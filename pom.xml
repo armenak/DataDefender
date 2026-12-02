@@ -124,8 +124,34 @@
                     <exclude>META-INF/*.EC</exclude>
                     <exclude>META-INF/DEPENDENCIES</exclude>
                     <exclude>META-INF/MANIFEST.MF</exclude>
+                    <exclude>META-INF/versions/*/OSGI-INF/MANIFEST.MF</exclude>
                     <exclude>**/pom.properties</exclude>
                     <exclude>**/pom.xml</exclude>
+                  </excludes>
+                </filter>
+                <!-- identical copies of files kept from opennlp-tools and zlibsvm-core -->
+                <filter>
+                  <artifact>org.apache.opennlp:opennlp-cli</artifact>
+                  <excludes>
+                    <exclude>opennlp/tools/util/opennlp.version</exclude>
+                  </excludes>
+                </filter>
+                <filter>
+                  <artifact>org.apache.opennlp:opennlp-formats</artifact>
+                  <excludes>
+                    <exclude>opennlp/tools/util/opennlp.version</exclude>
+                  </excludes>
+                </filter>
+                <filter>
+                  <artifact>org.apache.opennlp:opennlp-runtime</artifact>
+                  <excludes>
+                    <exclude>opennlp/tools/util/opennlp.version</exclude>
+                  </excludes>
+                </filter>
+                <filter>
+                  <artifact>de.hs-heilbronn.mi:zlibsvm-api</artifact>
+                  <excludes>
+                    <exclude>libsvm-copyright.txt</exclude>
                   </excludes>
                 </filter>
               </filters>
