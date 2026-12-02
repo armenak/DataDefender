@@ -15,15 +15,22 @@
  */
 package com.strider.datadefender.requirement;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Collectors;
 
+import jakarta.xml.bind.Unmarshaller;
 import jakarta.xml.bind.annotation.XmlAccessType;
 import jakarta.xml.bind.annotation.XmlAccessorType;
 import jakarta.xml.bind.annotation.XmlAttribute;
 import jakarta.xml.bind.annotation.XmlElement;
 import jakarta.xml.bind.annotation.XmlElementWrapper;
+import jakarta.xml.bind.annotation.XmlElements;
 
+import lombok.AccessLevel;
 import lombok.Data;
+import lombok.Getter;
+import lombok.Setter;
 import org.apache.commons.collections4.CollectionUtils;
 
 /**
@@ -41,20 +48,35 @@ public class Table {
     @XmlAttribute(name = "primary-key")
     private String primaryKey;
 
-    @XmlElement
-    private String where;
-
     @XmlElementWrapper(name = "primary-key")
     @XmlElement(name = "key")
     private List<String> primaryKeys;
 
-    @XmlElementWrapper(name = "columns")
-    @XmlElement(name = "column")
-    private List<Column> columns;
-    
+    @XmlElements({
+        @XmlElement(name = "anonymize", type = Anonymize.class)
+    })
+    private List<TableOperation> operations = new ArrayList<>();
+
+    /*
+     * Version 2.0 places these directly under <table>.  They're moved into an
+     * Anonymize operation after unmarshalling and aren't otherwise used.
+     */
+    @Getter(AccessLevel.NONE)
+    @Setter(AccessLevel.NONE)
+    @XmlElement(name = "where")
+    private String v2Where;
+
+    @Getter(AccessLevel.NONE)
+    @Setter(AccessLevel.NONE)
     @XmlElementWrapper(name = "exclusions")
     @XmlElement(name = "exclude")
-    private List<Exclude> exclusions;
+    private List<Exclude> v2Exclusions;
+
+    @Getter(AccessLevel.NONE)
+    @Setter(AccessLevel.NONE)
+    @XmlElementWrapper(name = "columns")
+    @XmlElement(name = "column")
+    private List<Column> v2Columns;
 
     public Table() {
     }
@@ -68,5 +90,28 @@ public class Table {
             return primaryKeys;
         }
         return List.of(primaryKey);
+    }
+
+    /**
+     * Returns the operations of the passed type, in document order.
+     *
+     * @param <T>
+     * @param type
+     * @return
+     */
+    public <T extends TableOperation> List<T> getOperations(final Class<T> type) {
+        return operations.stream()
+            .filter(type::isInstance)
+            .map(type::cast)
+            .collect(Collectors.toList());
+    }
+
+    public void afterUnmarshal(final Unmarshaller unmarshaller, final Object parent) {
+        if (v2Columns != null) {
+            operations.add(new Anonymize(v2Where, v2Exclusions, v2Columns));
+            v2Where = null;
+            v2Exclusions = null;
+            v2Columns = null;
+        }
     }
 }

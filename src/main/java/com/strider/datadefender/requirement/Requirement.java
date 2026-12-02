@@ -87,7 +87,7 @@ public class Requirement {
     }
 
     @XmlElement(name = "anonymizer-version")
-    private double anonymizerVersion = 2.0d;
+    private double anonymizerVersion = 3.0d;
 
     @XmlElement
     private String project;

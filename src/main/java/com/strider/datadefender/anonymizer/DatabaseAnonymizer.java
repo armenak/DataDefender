@@ -21,10 +21,12 @@ import com.strider.datadefender.database.DatabaseException;
 import com.strider.datadefender.database.IDbFactory;
 import com.strider.datadefender.database.metadata.TableMetaData;
 import com.strider.datadefender.database.metadata.TableMetaData.ColumnMetaData;
+import com.strider.datadefender.requirement.Anonymize;
 import com.strider.datadefender.requirement.Column;
 import com.strider.datadefender.requirement.Exclude;
 import com.strider.datadefender.requirement.Requirement;
 import com.strider.datadefender.requirement.Table;
+import com.strider.datadefender.requirement.TableOperation;
 import com.strider.datadefender.utils.LikeMatcher;
 
 import java.lang.reflect.InvocationTargetException;
@@ -70,8 +72,8 @@ public class DatabaseAnonymizer implements IAnonymizer {
      * @param table
      * @param sColumns
      */
-    private void fillColumnNames(final Table table, final Collection<String> sColumns) {
-        for (final Column column : table.getColumns()) {
+    private void fillColumnNames(final Anonymize anonymize, final Collection<String> sColumns) {
+        for (final Column column : anonymize.getColumns()) {
             sColumns.add(column.getName());
         }
     }
@@ -118,7 +120,7 @@ public class DatabaseAnonymizer implements IAnonymizer {
      * @param columns
      * @return
      */
-    private PreparedStatement getSelectQueryStatement(final IDbFactory dbFactory, final Table table, final Collection<String> keys, final Collection<String> columns) throws SQLException {
+    private PreparedStatement getSelectQueryStatement(final IDbFactory dbFactory, final Table table, final Anonymize anonymize, final Collection<String> keys, final Collection<String> columns) throws SQLException {
 
         final List<String> params = new LinkedList<>();
         // final StringBuilder query = new StringBuilder("SELECT DISTINCT ");
@@ -131,11 +133,11 @@ public class DatabaseAnonymizer implements IAnonymizer {
             .append(" FROM ")
             .append(table.getName());
 
-        if (!StringUtils.isBlank(table.getWhere())) {
-            query.append(" WHERE (").append(table.getWhere());
+        if (!StringUtils.isBlank(anonymize.getWhere())) {
+            query.append(" WHERE (").append(anonymize.getWhere());
         }
 
-        final List<Exclude> exclusions = table.getExclusions();
+        final List<Exclude> exclusions = anonymize.getExclusions();
         if (exclusions != null) {
             String separator = " WHERE (";
             if (query.indexOf(" WHERE (") != -1) {
@@ -407,19 +409,20 @@ public class DatabaseAnonymizer implements IAnonymizer {
      * Anonymization function for a single table.
      *
      * Sets up queries, loops over columns and anonymizes columns for the passed
-     * Table.
+     * Table's anonymize operation.
      *
      * @param table
+     * @param anonymize
      */
-    private void anonymizeTable(final Table table) throws DatabaseException, InstantiationException {
+    private void anonymizeTable(final Table table, final Anonymize anonymize) throws DatabaseException, InstantiationException {
 
-        if (StringUtils.isBlank(table.getWhere())) {
+        if (StringUtils.isBlank(anonymize.getWhere())) {
             log.info("Table [" + table.getName() + "]. Start ...");
         } else {
-            log.info("Table [" + table.getName() + ", where=" + table.getWhere() + "]. Start ...");
+            log.info("Table [" + table.getName() + ", where=" + anonymize.getWhere() + "]. Start ...");
         }
 
-        final List<Column> tableColumns = table.getColumns();
+        final List<Column> tableColumns = anonymize.getColumns();
         // colNames is looked up with contains, and iterated over.  Using LinkedHashSet means
         // duplicate column names won't be added to the query, so a check in the column loop
         // below was created to ensure a reasonable warning message is logged if that happens.
@@ -427,7 +430,7 @@ public class DatabaseAnonymizer implements IAnonymizer {
         // keyNames is only iterated over, so no need for a hash set
         final List<String> keyNames = table.getPrimaryKeyColumnNames();
 
-        fillColumnNames(table, colNames);
+        fillColumnNames(anonymize, colNames);
 
         // required in this scope for 'catch' block
         PreparedStatement countQuery = null;
@@ -438,7 +441,7 @@ public class DatabaseAnonymizer implements IAnonymizer {
 
         try {
 
-            countQuery = getSelectQueryStatement(dbFactory, table, null, List.of("COUNT(*)"));
+            countQuery = getSelectQueryStatement(dbFactory, table, anonymize, null, List.of("COUNT(*)"));
             rs = countQuery.executeQuery();
             int total = 0;
             if (rs.next()) {
@@ -446,7 +449,7 @@ public class DatabaseAnonymizer implements IAnonymizer {
             }
             rs.close();
 
-            selectStmt = getSelectQueryStatement(dbFactory, table, keyNames, colNames);
+            selectStmt = getSelectQueryStatement(dbFactory, table, anonymize, keyNames, colNames);
             rs = selectStmt.executeQuery();
 
             final TableMetaData tableMetaData = dbFactory.fetchMetaData().getMetaDataFor(rs);
@@ -516,7 +519,15 @@ public class DatabaseAnonymizer implements IAnonymizer {
     public void anonymize() throws DataDefenderException, InstantiationException {
         log.info("Anonymizing data for project: {} version: {}", requirement.getProject(), requirement.getVersion());
         for (final Table reqTable : requirement.getFilteredTables(tables)) {
-            anonymizeTable(reqTable);
+            for (final TableOperation operation : reqTable.getOperations()) {
+                if (operation instanceof Anonymize) {
+                    anonymizeTable(reqTable, (Anonymize) operation);
+                } else {
+                    throw new IllegalStateException(
+                        "Unsupported table operation: " + operation.getClass().getName()
+                    );
+                }
+            }
         }
     }
 }

@@ -56,7 +56,7 @@ public class Loader {
     /**
      * Requirement file versions with a requirement-{version}.xsd schema.
      */
-    public static final List<String> SUPPORTED_VERSIONS = List.of("2.0");
+    public static final List<String> SUPPORTED_VERSIONS = List.of("2.0", "3.0");
 
     /**
      * Version assumed for a file without an anonymizer-version element, so

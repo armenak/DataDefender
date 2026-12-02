@@ -18,6 +18,7 @@ package com.strider.datadefender.requirement.file;
 import com.strider.datadefender.database.DatabaseException;
 import com.strider.datadefender.database.metadata.TableMetaData;
 import com.strider.datadefender.database.metadata.TableMetaData.ColumnMetaData;
+import com.strider.datadefender.requirement.Anonymize;
 import com.strider.datadefender.requirement.Column;
 import com.strider.datadefender.requirement.plan.Argument;
 import com.strider.datadefender.requirement.plan.Function;
@@ -124,7 +125,7 @@ public class Generator {
                 final List<String> keys = pks.stream().map((col) -> col.getColumnName()).collect(Collectors.toList());
                 table.setPrimaryKeys(keys);
             }
-            table.setColumns(
+            table.getOperations().add(new Anonymize(
                 matches.stream()
                 .filter((c) -> c.getTable() == tMeta)
                 .sorted()
@@ -135,7 +136,7 @@ public class Generator {
                     return column;
                 })
                 .collect(Collectors.toList())
-            );
+            ));
             tables.add(table);
         }
 

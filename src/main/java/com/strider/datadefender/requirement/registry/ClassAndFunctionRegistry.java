@@ -16,6 +16,8 @@
 package com.strider.datadefender.requirement.registry;
 
 import com.strider.datadefender.database.IDbFactory;
+import com.strider.datadefender.requirement.Anonymize;
+import com.strider.datadefender.requirement.Column;
 import com.strider.datadefender.requirement.Requirement;
 
 import java.lang.reflect.InvocationTargetException;
@@ -113,6 +115,12 @@ public class ClassAndFunctionRegistry {
         return clazz.getCanonicalName();
     }
 
+    private static Stream<Column> getColumns(final Requirement requirements) {
+        return requirements.getTables().stream()
+            .flatMap((t) -> t.getOperations(Anonymize.class).stream())
+            .flatMap((a) -> a.getColumns().stream());
+    }
+
     public void registerFunctions(Requirement requirements)
         throws NoSuchMethodException,
         InstantiationException,
@@ -122,11 +130,9 @@ public class ClassAndFunctionRegistry {
 
         log.debug("Number of tables: {}", () -> CollectionUtils.emptyIfNull(requirements.getTables()).size());
         List<Method> fns = Stream.concat(
-            requirements.getTables().stream()
-                .flatMap((t) -> t.getColumns().stream())
+            getColumns(requirements)
                 .flatMap((c) -> c.getResolvedPlan().getFunctions().stream()),
-            requirements.getTables().stream()
-                .flatMap((t) -> t.getColumns().stream())
+            getColumns(requirements)
                 .map((c) -> c.getResolvedPlan().getCombiner())
         )
             .filter((fn) -> fn != null)     // combiner could be null
