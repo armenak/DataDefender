@@ -104,6 +104,11 @@ public class LoaderFormatTest {
     }
 
     @Test
+    public void testRejectsUniqueConstant() {
+        assertThrows(JAXBException.class, () -> load("unique-constant.xml"));
+    }
+
+    @Test
     public void testRejectsNullConstantWithContent() {
         assertThrows(JAXBException.class, () -> load("constant-null-with-content.xml"));
     }

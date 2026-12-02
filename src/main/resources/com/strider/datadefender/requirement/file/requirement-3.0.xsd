@@ -190,6 +190,8 @@
       <xs:attribute name="name" type="xs:string" use="required"/>
       <xs:attribute name="type" type="package-class" default="java.lang.String"/>
       <xs:attribute name="skip-empty" type="xs:boolean" default="true"/>
+      <!-- unique with a <value> is rejected in Column#afterUnmarshal -->
+      <xs:attribute name="unique" type="xs:boolean" default="false"/>
     </xs:complexType>
   </xs:element>
 

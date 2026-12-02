@@ -51,6 +51,7 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.LinkedList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -70,6 +71,12 @@ import me.tongfei.progressbar.ProgressBar;
 @RequiredArgsConstructor
 @Log4j2
 public class DatabaseAnonymizer implements IAnonymizer {
+
+    /**
+     * Plan calls allowed per row before a unique column fails, so a plan
+     * producing too few distinct values errors out instead of looping.
+     */
+    static final int MAX_UNIQUE_ATTEMPTS = 100;
 
     final IDbFactory dbFactory;
     final DbConfig config;
@@ -699,7 +706,8 @@ public class DatabaseAnonymizer implements IAnonymizer {
         final Collection<Column> tableColumns,
         final Collection<String> keyNames,
         final ResultSet row,
-        final TableMetaData tableMetaData
+        final TableMetaData tableMetaData,
+        final Map<String, Set<String>> uniqueValues
     ) throws SQLException,
              NoSuchMethodException,
              SecurityException,
@@ -734,20 +742,30 @@ public class DatabaseAnonymizer implements IAnonymizer {
 
             log.debug("Invoking column plan for {}", columnName);
             anonymized.add(columnName);
-            final Object colValue = column.getNewValue(row);
+            Object colValue = getNewColumnValue(column, row, tableMetaData);
+            final Set<String> used = uniqueValues.get(columnName);
+            if (used != null) {
+                int attempts = 1;
+                while (colValue != null && used.contains(getUniqueKey(colValue))) {
+                    if (attempts == MAX_UNIQUE_ATTEMPTS) {
+                        throw new DatabaseException(
+                            "Unique column " + columnName + " got no unused value in "
+                            + MAX_UNIQUE_ATTEMPTS + " attempts, its plan may not produce enough distinct values"
+                        );
+                    }
+                    colValue = getNewColumnValue(column, row, tableMetaData);
+                    ++attempts;
+                }
+                if (colValue != null) {
+                    used.add(getUniqueKey(colValue));
+                }
+            }
             log.debug("colValue = " + colValue);
             log.debug("type= " + (colValue != null ? colValue.getClass() : "null"));
             if (colValue == null) {
                 updateStmt.setNull(columnIndexes.get(columnName), Types.NULL);
             } else {
-                updateStmt.setObject(
-                    columnIndexes.get(columnName),
-                    getTruncatedColumnValue(
-                        colValue,
-                        columnName,
-                        tableMetaData
-                    )
-                );
+                updateStmt.setObject(columnIndexes.get(columnName), colValue);
             }
         }
 
@@ -757,6 +775,64 @@ public class DatabaseAnonymizer implements IAnonymizer {
         }
 
         updateStmt.addBatch();
+    }
+
+    /**
+     * Returns the column's new value for the row, truncated to fit the column.
+     */
+    private Object getNewColumnValue(final Column column, final ResultSet row, final TableMetaData tableMetaData)
+        throws SQLException,
+        IllegalAccessException,
+        InvocationTargetException,
+        InstantiationException {
+
+        final Object value = column.getNewValue(row);
+        if (value == null) {
+            return null;
+        }
+        return getTruncatedColumnValue(value, column.getName(), tableMetaData);
+    }
+
+    /**
+     * Returns the key a unique column's values are compared by.  Case and
+     * trailing spaces are ignored, as in many databases' unique keys, so a
+     * value the database might consider a duplicate is never accepted.
+     */
+    private static String getUniqueKey(final Object value) {
+        return StringUtils.stripEnd(String.valueOf(value), " ").toLowerCase(Locale.ROOT);
+    }
+
+    /**
+     * Loads every value currently held by the passed table's unique columns,
+     * including rows the anonymize operation won't touch, so a new value
+     * can't conflict with them.
+     *
+     * @return the keys of each unique column's values, by column name
+     */
+    private Map<String, Set<String>> loadUniqueValues(final Table table, final List<Column> columns) throws SQLException {
+        final Map<String, Set<String>> values = new HashMap<>();
+        for (final Column column : columns) {
+            if (!column.isUnique() || values.containsKey(column.getName())) {
+                continue;
+            }
+            final Set<String> existing = new HashSet<>();
+            final String sql = "SELECT DISTINCT " + column.getName() + " FROM " + table.getName();
+            try (Statement stmt = dbFactory.getConnection().createStatement();
+                ResultSet rs = stmt.executeQuery(sql)) {
+                while (rs.next()) {
+                    final String value = rs.getString(1);
+                    if (value != null) {
+                        existing.add(getUniqueKey(value));
+                    }
+                }
+            }
+            log.info(
+                "Table [{}]. Loaded {} existing values of unique column {}",
+                table.getName(), existing.size(), column.getName()
+            );
+            values.put(column.getName(), existing);
+        }
+        return values;
     }
 
     /**
@@ -803,6 +879,8 @@ public class DatabaseAnonymizer implements IAnonymizer {
             }
             rs.close();
 
+            final Map<String, Set<String>> uniqueValues = loadUniqueValues(table, tableColumns);
+
             selectStmt = getSelectQueryStatement(dbFactory, table, anonymize, keyNames, colNames);
             rs = selectStmt.executeQuery();
 
@@ -816,7 +894,7 @@ public class DatabaseAnonymizer implements IAnonymizer {
 
             try (ProgressBar pb = new ProgressBar("Anonymizing table " + table.getName() + "...", total)) {
                 while (rs.next()) {
-                    anonymizeRow(updateStmt, tableColumns, keyNames, rs, tableMetaData);
+                    anonymizeRow(updateStmt, tableColumns, keyNames, rs, tableMetaData, uniqueValues);
                     batchCounter++;
                     if (batchCounter == batchSize) {
                         updateStmt.executeBatch();

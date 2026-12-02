@@ -161,7 +161,9 @@
           <exclude name="email" equals="another@example.com"/>
         </exclusions>
         <columns>
-          <column name="username">
+          <!-- unique: the plan is retried until its value isn't one the
+             column already holds or was already given to another row -->
+          <column name="username" unique="true">
             <plan>
               <function name="Bio#randomUser" />
             </plan>

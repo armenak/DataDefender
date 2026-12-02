@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<anonymizer xmlns="https://armenak.github.io/DataDefender/anonymizer">
+  <anonymizer-version>3.0</anonymizer-version>
+  <project>Unique Test</project>
+  <project-version>1.0</project-version>
+  <tables>
+    <table name="people" primary-key="id">
+      <anonymize>
+        <columns>
+          <column name="username" unique="true">
+            <plan>
+              <function name="com.strider.datadefender.anonymizer.UniqueTestValues#next"/>
+            </plan>
+          </column>
+        </columns>
+      </anonymize>
+    </table>
+  </tables>
+</anonymizer>

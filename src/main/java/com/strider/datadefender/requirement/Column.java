@@ -60,6 +60,13 @@ public class Column {
     @XmlAttribute
     private Class<?> type = String.class;
 
+    /**
+     * Retries the plan until its value isn't one the column already holds or
+     * was already given, so a unique key never conflicts.
+     */
+    @XmlAttribute
+    private boolean unique;
+
     @XmlElementWrapper(name = "exclusions")
     @XmlElement(name = "exclude")
     private List<Exclude> exclusions;
@@ -84,7 +91,12 @@ public class Column {
         this.name = name;
     }
 
-    public void afterUnmarshal(final Unmarshaller unmarshaller, final Object parent) {
+    public void afterUnmarshal(final Unmarshaller unmarshaller, final Object parent) throws RequirementException {
+        if (unique && isConstant()) {
+            throw new RequirementException(
+                "Column " + name + " can't be unique=\"true\" with a <value>, every row would get the same value"
+            );
+        }
         final List<Include> v2Inclusions = Exclude.moveV2Inclusions(exclusions);
         if (v2Inclusions != null) {
             inclusions = v2Inclusions;
