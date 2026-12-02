@@ -75,31 +75,15 @@ Build from source
 
 Including JDBC Drivers
 -----------------
-Release downloads include the MariaDB, PostgreSQL and SQL Server drivers.  The MariaDB driver also connects to most MySQL servers.  The MySQL Connector/J and Oracle drivers aren't included because of their licenses: download the driver's jar file and copy it into the install's ```lib``` directory to use it from every project, or into a ```lib``` directory in a project's directory to use it only there.
+The MariaDB, PostgreSQL and SQL Server drivers are always included, along with sqlite-jdbc for file discovery.  The MariaDB driver also connects to most MySQL servers.  The MySQL Connector/J and Oracle drivers aren't included in release downloads because of their licenses: download the driver's jar file and copy it into the install's ```lib``` directory to use it from every project, or into a ```lib``` directory in a project's directory to use it only there.
 
-When building from source, drivers are included as optional dependencies in maven profiles that can be activated.  Valid options are:
-
-- mariadb
-- mysql
-- sqlserver
-- postgresql
-- oracle
-
-In addition, a property to activate all drivers is available as well for convenience:
-
-- jdbc-drivers-all
-
-Example builds:
+When building from source, the MySQL and Oracle drivers can instead be built into the jar by activating the ```mysql``` or ```oracle``` maven profiles, or both with the ```jdbc-drivers-all``` property:
 
 ```
-mvn package -P mariadb,mysql
-mvn package -Djdbc-drivers-all
+mvn package -P mysql
 mvn package -P oracle
+mvn package -Djdbc-drivers-all
 ```
-
-Release builds use ```mvn package -P mariadb,postgresql,sqlserver```.
-
-Note: sqlite-jdbc is included always for file discovery.
 
 Extensions
 ------------
@@ -559,9 +543,9 @@ Log4j2 includes a "JdbcAppender" that can be used to configure database logging.
 
 ``` mvn package -P database-logging ```
 
-Don't forget to include any additional drivers needed (in this case, both for logging and for DataDefender's operations):
+Don't forget to include any additional drivers needed (in this case, both for logging and for DataDefender's operations), for example:
 
-``` mvn package -P database-logging,mariadb,oracle ```
+``` mvn package -P database-logging,oracle ```
 
 The 'database-logging' maven profile will include org.apache.commons.commons-dbcp2 in the final shaded jar.  Otherwise, the commons-dbcp2.jar file could also be manually downloaded and copied to the install's 'lib' directory, or to a 'lib' directory in the project's directory.
 

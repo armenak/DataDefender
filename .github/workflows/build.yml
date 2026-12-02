@@ -21,10 +21,8 @@ jobs:
           java-version: '21'
           cache: maven
 
-      # Bundles only the drivers whose licenses allow redistribution; MySQL
-      # and Oracle driver jars go in an install's or project's lib/ instead.
       - name: Build and test
-        run: mvn -B package -P mariadb,postgresql,sqlserver
+        run: mvn -B package
 
       - name: Publish release
         if: startsWith(github.ref, 'refs/tags/v')
