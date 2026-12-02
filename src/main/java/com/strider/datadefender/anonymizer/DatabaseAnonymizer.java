@@ -260,13 +260,80 @@ public class DatabaseAnonymizer implements IAnonymizer {
     }
 
     /**
+     * Running totals for a progress bar over consecutive insert operations.
+     */
+    private static class InsertCounts {
+        int inserted;
+        int updated;
+        int skipped;
+
+        /**
+         * Lists only the non-zero counts, keeping the progress bar's message
+         * short enough not to be cut off.
+         */
+        @Override
+        public String toString() {
+            final List<String> parts = new ArrayList<>();
+            if (inserted > 0) {
+                parts.add(inserted + " inserted");
+            }
+            if (updated > 0) {
+                parts.add(updated + " updated");
+            }
+            if (skipped > 0) {
+                parts.add(skipped + " skipped");
+            }
+            return String.join(", ", parts);
+        }
+    }
+
+    /**
+     * Runs consecutive delete operations under one progress bar, stepping
+     * once per DELETE statement.
+     *
+     * @param table
+     * @param deletes
+     * @throws DatabaseException
+     */
+    private void runDeletes(final Table table, final List<Delete> deletes) throws DatabaseException {
+        try (ProgressBar pb = new ProgressBar("Deleting from table " + table.getName() + "...", deletes.size())) {
+            long deleted = 0;
+            for (final Delete delete : deletes) {
+                deleted += deleteRows(table, delete);
+                pb.step();
+                pb.setExtraMessage(deleted + " rows");
+            }
+        }
+    }
+
+    /**
+     * Runs consecutive insert operations under one progress bar, stepping
+     * once per row.
+     *
+     * @param table
+     * @param inserts
+     * @throws DatabaseException
+     */
+    private void runInserts(final Table table, final List<Insert> inserts) throws DatabaseException {
+        final int total = inserts.stream().mapToInt((i) -> i.getRows().size()).sum();
+        final InsertCounts counts = new InsertCounts();
+        try (ProgressBar pb = new ProgressBar("Inserting into table " + table.getName() + "...", total)) {
+            for (final Insert insert : inserts) {
+                insertRows(table, insert, pb, counts);
+            }
+        }
+        log.info("Table [{}]. Rows {}", table.getName(), counts);
+    }
+
+    /**
      * Runs a DELETE for the rows matched by the passed delete operation.
      *
      * @param table
      * @param delete
+     * @return the number of rows deleted
      * @throws DatabaseException
      */
-    private void deleteRows(final Table table, final Delete delete) throws DatabaseException {
+    private int deleteRows(final Table table, final Delete delete) throws DatabaseException {
 
         final List<String> params = new LinkedList<>();
         final String whereClause = getWhereClause(
@@ -298,6 +365,7 @@ public class DatabaseAnonymizer implements IAnonymizer {
             final int deleted = stmt.executeUpdate();
             updateCon.commit();
             log.info("Table [{}]. Deleted {} rows", table.getName(), deleted);
+            return deleted;
         } catch (SQLException ex) {
             log.error(ex.toString());
             throw new DatabaseException("Exception deleting from table " + table.getName(), ex);
@@ -316,6 +384,7 @@ public class DatabaseAnonymizer implements IAnonymizer {
         try (Statement stmt = updateCon.createStatement()) {
             stmt.executeUpdate("TRUNCATE TABLE " + table.getName());
             updateCon.commit();
+            System.out.println("Truncated table " + table.getName());
         } catch (SQLException ex) {
             log.error(ex.toString());
             throw new DatabaseException("Exception truncating table " + table.getName(), ex);
@@ -362,7 +431,8 @@ public class DatabaseAnonymizer implements IAnonymizer {
         log.debug("Updating with: {}", sql);
 
         final Connection updateCon = dbFactory.getUpdateConnection();
-        try (PreparedStatement stmt = updateCon.prepareStatement(sql)) {
+        try (ProgressBar pb = new ProgressBar("Anonymizing table " + table.getName() + "...", 1);
+            PreparedStatement stmt = updateCon.prepareStatement(sql)) {
             int paramIndex = 1;
             for (final Column column : columns.values()) {
                 final Object value = column.getConstantValue();
@@ -379,6 +449,8 @@ public class DatabaseAnonymizer implements IAnonymizer {
             }
             final int updated = stmt.executeUpdate();
             updateCon.commit();
+            pb.step();
+            pb.setExtraMessage(updated + " rows");
             log.info("Table [{}]. Updated {} rows", table.getName(), updated);
         } catch (SQLException ex) {
             log.error(ex.toString());
@@ -563,48 +635,48 @@ public class DatabaseAnonymizer implements IAnonymizer {
      *
      * @param table
      * @param insert
+     * @param pb stepped once per row
+     * @param counts updated per row
      * @throws DatabaseException
      */
-    private void insertRows(final Table table, final Insert insert) throws DatabaseException {
+    private void insertRows(
+        final Table table,
+        final Insert insert,
+        final ProgressBar pb,
+        final InsertCounts counts
+    ) throws DatabaseException {
 
         log.info("Table [{}]. Inserting rows ...", table.getName());
         final Connection updateCon = dbFactory.getUpdateConnection();
         final List<String> matchColumns = insert.getMatchColumns(table);
         final Map<String, PreparedStatement> statements = new HashMap<>();
-        int inserted = 0;
-        int updated = 0;
-        int skipped = 0;
         try {
             final Map<String, Integer> types = getColumnSqlTypes(updateCon, table, insert.getColumnNames());
             for (final Insert.Row row : insert.getRows()) {
-                if (!matchColumns.isEmpty()
-                    && rowExists(updateCon, statements, table, row, matchColumns, types)) {
-                    if (insert.getIfExists() == Insert.IfExists.SKIP) {
-                        ++skipped;
-                    } else if (insert.getIfExists() == Insert.IfExists.UPDATE) {
-                        if (updateMatchingRows(updateCon, statements, table, row, matchColumns, types)) {
-                            ++updated;
-                        } else {
-                            ++skipped;
-                        }
+                if (matchColumns.isEmpty()
+                    || !rowExists(updateCon, statements, table, row, matchColumns, types)) {
+                    insertRow(updateCon, statements, table, row, types);
+                    ++counts.inserted;
+                } else if (insert.getIfExists() == Insert.IfExists.SKIP) {
+                    ++counts.skipped;
+                } else if (insert.getIfExists() == Insert.IfExists.UPDATE) {
+                    if (updateMatchingRows(updateCon, statements, table, row, matchColumns, types)) {
+                        ++counts.updated;
                     } else {
-                        throw new DatabaseException(
-                            "A row matching " + getRowValues(row, matchColumns, true).stream()
-                                .map((v) -> v.getColumn() + "=" + v.getLiteralValue())
-                                .collect(Collectors.joining(", "))
-                            + " already exists in table " + table.getName()
-                        );
+                        ++counts.skipped;
                     }
-                    continue;
+                } else {
+                    throw new DatabaseException(
+                        "A row matching " + getRowValues(row, matchColumns, true).stream()
+                            .map((v) -> v.getColumn() + "=" + v.getLiteralValue())
+                            .collect(Collectors.joining(", "))
+                        + " already exists in table " + table.getName()
+                    );
                 }
-                insertRow(updateCon, statements, table, row, types);
-                ++inserted;
+                pb.step();
+                pb.setExtraMessage(counts.toString());
             }
             updateCon.commit();
-            log.info(
-                "Table [{}]. Inserted {}, updated {}, skipped {} rows",
-                table.getName(), inserted, updated, skipped
-            );
         } catch (SQLException | DatabaseException ex) {
             log.error(ex.toString());
             try {
@@ -966,25 +1038,54 @@ public class DatabaseAnonymizer implements IAnonymizer {
     }
 
     /**
-     * Runs the passed table's operations in order.
+     * Returns the operations of the same class as the one at start that
+     * directly follow it, including it.
+     */
+    private static <T extends TableOperation> List<T> getConsecutive(
+        final List<TableOperation> operations,
+        final int start,
+        final Class<T> type
+    ) {
+        final List<T> run = new ArrayList<>();
+        for (int i = start; i < operations.size() && type.isInstance(operations.get(i)); ++i) {
+            run.add(type.cast(operations.get(i)));
+        }
+        return run;
+    }
+
+    /**
+     * Runs the passed table's operations in order.  Consecutive deletes and
+     * consecutive inserts each share a progress bar.
      *
      * @param table
      * @throws DataDefenderException
      * @throws InstantiationException
      */
     private void runTable(final Table table) throws DataDefenderException, InstantiationException {
-        for (final TableOperation operation : table.getOperations()) {
+        final List<TableOperation> operations = table.getOperations();
+        int index = 0;
+        while (index < operations.size()) {
+            final TableOperation operation = operations.get(index);
             if (operation instanceof Delete) {
-                deleteRows(table, (Delete) operation);
-            } else if (operation instanceof Anonymize) {
+                final List<Delete> deletes = getConsecutive(operations, index, Delete.class);
+                runDeletes(table, deletes);
+                index += deletes.size();
+                continue;
+            }
+            if (operation instanceof Insert) {
+                final List<Insert> inserts = getConsecutive(operations, index, Insert.class);
+                runInserts(table, inserts);
+                index += inserts.size();
+                continue;
+            }
+            ++index;
+            if (operation instanceof Anonymize) {
                 final Anonymize anonymize = (Anonymize) operation;
                 if (isSetBased(anonymize)) {
                     updateConstants(table, anonymize);
                 } else {
                     anonymizeTable(table, anonymize);
                 }
-            } else if (operation instanceof Insert) {
-                insertRows(table, (Insert) operation);
             } else if (operation instanceof Truncate) {
                 truncateTable(table);
             } else if (operation instanceof Execute) {
