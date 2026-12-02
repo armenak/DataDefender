@@ -23,6 +23,7 @@ import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
 
+import jakarta.xml.bind.Unmarshaller;
 import jakarta.xml.bind.annotation.XmlAccessType;
 import jakarta.xml.bind.annotation.XmlAccessorType;
 import jakarta.xml.bind.annotation.XmlAttribute;
@@ -59,21 +60,32 @@ public class Column {
     @XmlAttribute
     private Class<?> type = String.class;
 
+    @XmlElementWrapper(name = "exclusions")
+    @XmlElement(name = "exclude")
+    private List<Exclude> exclusions;
+
+    @XmlElementWrapper(name = "inclusions")
+    @XmlElement(name = "include")
+    private List<Include> inclusions;
+
     @XmlElement
     private Plan plan;
 
     @XmlElement(name = "plan-ref")
     private PlanRef planRef;
 
-    @XmlElementWrapper(name = "exclusions")
-    @XmlElement(name = "exclude")
-    private List<Exclude> exclusions;
-
     public Column() {
     }
 
     public Column(String name) {
         this.name = name;
+    }
+
+    public void afterUnmarshal(final Unmarshaller unmarshaller, final Object parent) {
+        final List<Include> v2Inclusions = Exclude.moveV2Inclusions(exclusions);
+        if (v2Inclusions != null) {
+            inclusions = v2Inclusions;
+        }
     }
 
     /**

@@ -8,6 +8,49 @@
 
   <xs:include schemaLocation="requirement-common.xsd"/>
 
+  <!-- an <exclude> or <include> matches if any one of its conditions does -->
+  <xs:complexType name="match">
+    <xs:attribute name="equals" type="xs:string"/>
+    <xs:attribute name="like" type="xs:string"/>
+    <xs:attribute name="null" type="xs:boolean"/>
+    <xs:attribute name="in" type="xs:string"/>
+    <xs:attribute name="in-separator" type="xs:string"/>
+  </xs:complexType>
+  <xs:complexType name="column-match">
+    <xs:complexContent>
+      <xs:extension base="match">
+        <xs:attribute name="name" type="xs:string"/>
+      </xs:extension>
+    </xs:complexContent>
+  </xs:complexType>
+  <xs:complexType name="table-match">
+    <xs:complexContent>
+      <xs:extension base="match">
+        <xs:attribute name="name" type="xs:string" use="required"/>
+      </xs:extension>
+    </xs:complexContent>
+  </xs:complexType>
+  <xs:complexType name="table-exclusions">
+    <xs:sequence>
+      <xs:element name="exclude" type="table-match" maxOccurs="unbounded"/>
+    </xs:sequence>
+  </xs:complexType>
+  <xs:complexType name="table-inclusions">
+    <xs:sequence>
+      <xs:element name="include" type="table-match" maxOccurs="unbounded"/>
+    </xs:sequence>
+  </xs:complexType>
+  <xs:complexType name="column-exclusions">
+    <xs:sequence>
+      <xs:element name="exclude" type="column-match" maxOccurs="unbounded"/>
+    </xs:sequence>
+  </xs:complexType>
+  <xs:complexType name="column-inclusions">
+    <xs:sequence>
+      <xs:element name="include" type="column-match" maxOccurs="unbounded"/>
+    </xs:sequence>
+  </xs:complexType>
+
   <xs:element name="anonymizer-version" default="3.0">
     <xs:simpleType>
       <xs:restriction base="xs:double">
@@ -42,14 +85,16 @@
     <xs:sequence>
       <xs:element name="where" type="xs:string" minOccurs="0"/>
       <xs:element name="exclusions" type="table-exclusions" minOccurs="0"/>
+      <xs:element name="inclusions" type="table-inclusions" minOccurs="0"/>
       <xs:element ref="columns"/>
     </xs:sequence>
   </xs:complexType>
-  <!-- all="true" excluding where/exclusions is checked in Delete#validate -->
+  <!-- all="true" excluding the other conditions is checked in Delete#validate -->
   <xs:complexType name="delete">
     <xs:sequence>
       <xs:element name="where" type="xs:string" minOccurs="0"/>
       <xs:element name="exclusions" type="table-exclusions" minOccurs="0"/>
+      <xs:element name="inclusions" type="table-inclusions" minOccurs="0"/>
     </xs:sequence>
     <xs:attribute name="all" type="xs:boolean" default="false"/>
   </xs:complexType>
@@ -73,6 +118,29 @@
       </xs:sequence>
       <xs:attribute name="name" type="xs:string" use="required"/>
       <xs:attribute name="primary-key" type="xs:string"/>
+    </xs:complexType>
+  </xs:element>
+
+  <xs:element name="columns">
+    <xs:complexType>
+      <xs:sequence>
+        <xs:element ref="column" maxOccurs="unbounded"/>
+      </xs:sequence>
+    </xs:complexType>
+  </xs:element>
+  <xs:element name="column">
+    <xs:complexType>
+      <xs:sequence>
+        <xs:element name="exclusions" type="column-exclusions" minOccurs="0"/>
+        <xs:element name="inclusions" type="column-inclusions" minOccurs="0"/>
+        <xs:choice>
+          <xs:element name="plan" type="plan"/>
+          <xs:element name="plan-ref" type="plan-ref"/>
+        </xs:choice>
+      </xs:sequence>
+      <xs:attribute name="name" type="xs:string" use="required"/>
+      <xs:attribute name="type" type="package-class" default="java.lang.String"/>
+      <xs:attribute name="skip-empty" type="xs:boolean" default="true"/>
     </xs:complexType>
   </xs:element>
 

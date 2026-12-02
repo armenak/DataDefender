@@ -109,7 +109,8 @@ public class Table {
 
     public void afterUnmarshal(final Unmarshaller unmarshaller, final Object parent) {
         if (v2Columns != null) {
-            operations.add(new Anonymize(v2Where, v2Exclusions, v2Columns));
+            final List<Include> v2Inclusions = Exclude.moveV2Inclusions(v2Exclusions);
+            operations.add(new Anonymize(v2Where, v2Exclusions, v2Inclusions, v2Columns));
             v2Where = null;
             v2Exclusions = null;
             v2Columns = null;

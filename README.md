@@ -440,7 +440,24 @@ Each ```<table>``` lists one or more operations, run in the order they appear:
 - ```<anonymize>``` anonymizes the ```<columns>``` under it, limited to rows matching its optional ```<where>``` and not matching its ```<exclusions>```.
 - ```<delete>``` deletes the rows matching its ```<where>``` and not matching its ```<exclusions>``` (rows matching an exclusion are kept).  An empty ```<delete/>``` is rejected; use ```<delete all="true"/>``` to delete every row.
 
-Each operation has its own ```<where>``` and ```<exclusions>```.  Tables are processed in the order listed, so put tables referencing another by foreign key first when deleting.
+Each operation has its own ```<where>```, ```<exclusions>``` and ```<inclusions>```.  Tables are processed in the order listed, so put tables referencing another by foreign key first when deleting.
+
+Exclusions and inclusions can also be set on a single ```<column>```, where they decide whether that column's value is anonymized, and ```name``` is optional (defaulting to the column).  A row or value matching any ```<exclude>``` is skipped.  If there are any ```<include>``` elements, it must also match at least one of them.  Each element matches if any one of its attributes does:
+
+- ```equals="value"```: equal to the value (an empty value matches empty strings).
+- ```like="pattern"```: matches an SQL LIKE pattern.
+- ```in="a,b,c"```: one of the listed values, split on ```in-separator``` (default ```,```).
+- ```null="true"```: is NULL.
+
+```xml
+<exclusions>
+  <exclude name="username" in="admin,root"/>
+</exclusions>
+<inclusions>
+  <include name="status" equals="inactive"/>
+  <include name="email" like="%@example.com"/>
+</inclusions>
+```
 
 ```xml
 <table name="users" primary-key="id">
@@ -597,6 +614,7 @@ To convert a 2.0 file:
 - Change ```<anonymizer-version>``` to 3.0.
 - Wrap each table's ```<where>```, ```<exclusions>``` and ```<columns>``` in an ```<anonymize>``` element.  ```<primary-key>``` stays directly under ```<table>```.
 - A table listed more than once with different ```<where>``` clauses can become one ```<table>``` with several ```<anonymize>``` operations.
+- Move ```not-equals```, ```not-like``` and ```not-in``` attributes off ```<exclude>``` into ```<include>``` elements under ```<inclusions>```, as ```equals```, ```like``` and ```in```.  In 2.0 these were already treated as inclusions (a match on any of them is required), so the behaviour doesn't change.
 
 ## Features and issues
 Please report issues or ask for future requests here: https://github.com/armenak/DataDefender/issues

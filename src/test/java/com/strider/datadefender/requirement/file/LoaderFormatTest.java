@@ -17,6 +17,9 @@ package com.strider.datadefender.requirement.file;
 
 import com.strider.datadefender.database.metadata.TableMetaData;
 import com.strider.datadefender.requirement.Anonymize;
+import com.strider.datadefender.requirement.Column;
+import com.strider.datadefender.requirement.Exclude;
+import com.strider.datadefender.requirement.Include;
 import com.strider.datadefender.requirement.Requirement;
 import com.strider.datadefender.requirement.Table;
 
@@ -49,8 +52,48 @@ public class LoaderFormatTest {
 
         final Anonymize anonymize = (Anonymize) table.getOperations().get(0);
         assertEquals("username != 'admin'", anonymize.getWhere());
-        assertEquals("root", anonymize.getExclusions().get(0).getExcludeIn());
+        assertEquals("root", anonymize.getExclusions().get(0).getIn());
+        assertNull(anonymize.getInclusions());
         assertEquals("username", anonymize.getColumns().get(0).getName());
+    }
+
+    @Test
+    public void testVersion2NotAttributesBecomeInclusions() throws Exception {
+        final Anonymize anonymize = load("v2-inclusions.xml").getTables().get(0)
+            .getOperations(Anonymize.class).get(0);
+
+        final List<Exclude> exclusions = anonymize.getExclusions();
+        assertEquals(2, exclusions.size());
+        assertEquals("x@example.com", exclusions.get(1).getEquals());
+
+        final List<Include> inclusions = anonymize.getInclusions();
+        assertEquals(2, inclusions.size());
+        assertEquals("status", inclusions.get(0).getName());
+        assertEquals("inactive", inclusions.get(0).getEquals());
+        assertEquals("email", inclusions.get(1).getName());
+        assertEquals("%@example.com", inclusions.get(1).getLike());
+
+        final Column column = anonymize.getColumns().get(0);
+        assertEquals(1, column.getInclusions().size());
+        final Include columnInclude = column.getInclusions().get(0);
+        assertNull(columnInclude.getName());
+        assertEquals(List.of("a", "b"), columnInclude.getInList());
+    }
+
+    @Test
+    public void testVersion3Inclusions() throws Exception {
+        final Anonymize anonymize = load("v3-inclusions.xml").getTables().get(0)
+            .getOperations(Anonymize.class).get(0);
+
+        assertEquals("status", anonymize.getInclusions().get(0).getName());
+        assertTrue(anonymize.getInclusions().get(0).isMatchNull());
+        final Column column = anonymize.getColumns().get(0);
+        assertEquals("%@example.com", column.getInclusions().get(0).getLike());
+    }
+
+    @Test
+    public void testVersion3RejectsNotAttributes() {
+        assertThrows(JAXBException.class, () -> load("v3-not-equals.xml"));
     }
 
     @Test

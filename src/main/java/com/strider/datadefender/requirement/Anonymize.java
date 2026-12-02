@@ -43,6 +43,10 @@ public class Anonymize implements TableOperation {
     @XmlElement(name = "exclude")
     private List<Exclude> exclusions;
 
+    @XmlElementWrapper(name = "inclusions")
+    @XmlElement(name = "include")
+    private List<Include> inclusions;
+
     @XmlElementWrapper(name = "columns")
     @XmlElement(name = "column")
     private List<Column> columns;
@@ -51,9 +55,15 @@ public class Anonymize implements TableOperation {
         this.columns = columns;
     }
 
-    public Anonymize(final String where, final List<Exclude> exclusions, final List<Column> columns) {
+    public Anonymize(
+        final String where,
+        final List<Exclude> exclusions,
+        final List<Include> inclusions,
+        final List<Column> columns
+    ) {
         this.where = where;
         this.exclusions = exclusions;
+        this.inclusions = inclusions;
         this.columns = columns;
     }
 }

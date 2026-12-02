@@ -17,6 +17,7 @@ package com.strider.datadefender.anonymizer;
 
 import com.strider.datadefender.requirement.Column;
 import com.strider.datadefender.requirement.Exclude;
+import com.strider.datadefender.requirement.Include;
 
 import java.sql.ResultSet;
 import java.util.List;
@@ -30,7 +31,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 /**
- * Tests the in and not-in attributes of a column's exclusions.
+ * Tests a column's exclusions and inclusions.
  *
  * @author Zaahid Bateson
  */
@@ -42,17 +43,18 @@ public class DatabaseAnonymizerColumnExclusionTest {
 
     private final DatabaseAnonymizer anonymizer = new DatabaseAnonymizer(null, null, 100, null, null);
 
-    private static Column column(final Exclude... exclusions) {
+    private static Column column(final List<Exclude> exclusions, final List<Include> inclusions) {
         final Column column = new Column("email");
-        column.setExclusions(List.of(exclusions));
+        column.setExclusions(exclusions);
+        column.setInclusions(inclusions);
         return column;
     }
 
     @Test
     public void testInExcludesListedValues() throws Exception {
         final Exclude exc = new Exclude();
-        exc.setExcludeIn("a@example.com,b@example.com");
-        final Column column = column(exc);
+        exc.setIn("a@example.com,b@example.com");
+        final Column column = column(List.of(exc), null);
 
         when(row.getString("email")).thenReturn("b@example.com");
         assertTrue(anonymizer.isExcludedColumn(row, column));
@@ -65,9 +67,9 @@ public class DatabaseAnonymizerColumnExclusionTest {
     public void testInOnAnotherColumn() throws Exception {
         final Exclude exc = new Exclude();
         exc.setName("username");
-        exc.setExcludeIn("admin|root");
+        exc.setIn("admin|root");
         exc.setInSeparator("|");
-        final Column column = column(exc);
+        final Column column = column(List.of(exc), null);
 
         when(row.getString("email")).thenReturn("a@example.com");
         when(row.getString("username")).thenReturn("root");
@@ -78,12 +80,17 @@ public class DatabaseAnonymizerColumnExclusionTest {
     }
 
     @Test
-    public void testNotInExcludesValuesNotListed() throws Exception {
-        final Exclude exc = new Exclude();
-        exc.setExcludeNotIn("a@example.com,b@example.com");
-        final Column column = column(exc);
+    public void testInclusionsRequireAMatch() throws Exception {
+        final Include in = new Include();
+        in.setIn("a@example.com");
+        final Include equals = new Include();
+        equals.setEquals("b@example.com");
+        final Column column = column(null, List.of(in, equals));
 
         when(row.getString("email")).thenReturn("a@example.com");
+        assertFalse(anonymizer.isExcludedColumn(row, column));
+
+        when(row.getString("email")).thenReturn("b@example.com");
         assertFalse(anonymizer.isExcludedColumn(row, column));
 
         when(row.getString("email")).thenReturn("c@example.com");
@@ -91,17 +98,29 @@ public class DatabaseAnonymizerColumnExclusionTest {
     }
 
     @Test
-    public void testNotInCombinesWithNotEquals() throws Exception {
-        final Exclude notIn = new Exclude();
-        notIn.setExcludeNotIn("a@example.com");
-        final Exclude notEquals = new Exclude();
-        notEquals.setNotEquals("b@example.com");
-        final Column column = column(notIn, notEquals);
+    public void testExclusionWinsOverInclusion() throws Exception {
+        final Exclude exc = new Exclude();
+        exc.setEquals("a@example.com");
+        final Include inc = new Include();
+        inc.setLike("%@example.com");
+        final Column column = column(List.of(exc), List.of(inc));
+
+        when(row.getString("email")).thenReturn("a@example.com");
+        assertTrue(anonymizer.isExcludedColumn(row, column));
 
         when(row.getString("email")).thenReturn("b@example.com");
         assertFalse(anonymizer.isExcludedColumn(row, column));
+    }
 
-        when(row.getString("email")).thenReturn("c@example.com");
-        assertTrue(anonymizer.isExcludedColumn(row, column));
+    @Test
+    public void testLikeOnNullValue() throws Exception {
+        final Exclude exc = new Exclude();
+        exc.setName("username");
+        exc.setLike("admin%");
+        final Column column = column(List.of(exc), null);
+
+        when(row.getString("email")).thenReturn("a@example.com");
+        when(row.getString("username")).thenReturn(null);
+        assertFalse(anonymizer.isExcludedColumn(row, column));
     }
 }

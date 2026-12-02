@@ -35,29 +35,6 @@
     <xs:attribute name="ref-id" type="xs:QName" use="required"/>
   </xs:complexType>
 
-  <xs:complexType name="exclude">
-    <xs:attribute name="equals" type="xs:string"/>
-    <xs:attribute name="like" type="xs:string"/>
-    <xs:attribute name="not-equals" type="xs:string"/>
-    <xs:attribute name="not-like" type="xs:string"/>
-    <xs:attribute name="null" type="xs:boolean"/>
-    <xs:attribute name="in" type="xs:string"/>
-    <xs:attribute name="not-in" type="xs:string"/>
-    <xs:attribute name="in-separator" type="xs:string"/>
-  </xs:complexType>
-  <xs:complexType name="exclude-table">
-    <xs:complexContent>
-      <xs:extension base="exclude">
-        <xs:attribute name="name" type="xs:string" use="required"/>
-      </xs:extension>
-    </xs:complexContent>
-  </xs:complexType>
-  <xs:complexType name="table-exclusions">
-    <xs:sequence>
-      <xs:element name="exclude" type="exclude-table" maxOccurs="unbounded"/>
-    </xs:sequence>
-  </xs:complexType>
-
   <xs:element name="project-version">
     <xs:simpleType>
       <xs:restriction base="xs:string">
@@ -137,34 +114,6 @@
       <xs:sequence>
         <xs:element name="key" type="xs:string" maxOccurs="unbounded"/>
       </xs:sequence>
-    </xs:complexType>
-  </xs:element>
-
-  <xs:element name="columns">
-    <xs:complexType>
-      <xs:sequence>
-        <xs:element ref="column" maxOccurs="unbounded"/>
-      </xs:sequence>
-    </xs:complexType>
-  </xs:element>
-  <xs:element name="column">
-    <xs:complexType>
-      <xs:sequence>
-        <xs:element name="exclusions" minOccurs="0">
-          <xs:complexType>
-            <xs:sequence>
-              <xs:element name="exclude" type="exclude" maxOccurs="unbounded"/>
-            </xs:sequence>
-          </xs:complexType>
-        </xs:element>
-        <xs:choice>
-          <xs:element name="plan" type="plan"/>
-          <xs:element name="plan-ref" type="plan-ref"/>
-        </xs:choice>
-      </xs:sequence>
-      <xs:attribute name="name" type="xs:string" use="required"/>
-      <xs:attribute name="type" type="package-class" default="java.lang.String"/>
-      <xs:attribute name="skip-empty" type="xs:boolean" default="true"/>
     </xs:complexType>
   </xs:element>
 

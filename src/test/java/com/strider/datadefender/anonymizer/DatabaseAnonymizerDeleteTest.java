@@ -19,6 +19,7 @@ import com.strider.datadefender.database.DatabaseException;
 import com.strider.datadefender.database.IDbFactory;
 import com.strider.datadefender.requirement.Delete;
 import com.strider.datadefender.requirement.Exclude;
+import com.strider.datadefender.requirement.Include;
 import com.strider.datadefender.requirement.Requirement;
 import com.strider.datadefender.requirement.Table;
 
@@ -103,7 +104,7 @@ public class DatabaseAnonymizerDeleteTest {
     public void testDeleteWithWhereAndExclusions() throws Exception {
         when(dbFactory.getUpdateConnection()).thenReturn(connection);
         final Exclude exc = exclude("username");
-        exc.setExcludeIn("admin,root");
+        exc.setIn("admin,root");
         final Delete delete = new Delete();
         delete.setWhere("status = 'inactive'");
         delete.setExclusions(List.of(exc));
@@ -125,6 +126,26 @@ public class DatabaseAnonymizerDeleteTest {
         run(delete);
 
         assertEquals(List.of("bob"), remainingUsernames());
+    }
+
+    @Test
+    public void testInclusionsWithExclusions() throws Exception {
+        when(dbFactory.getUpdateConnection()).thenReturn(connection);
+        final Include inactive = new Include();
+        inactive.setName("status");
+        inactive.setEquals("inactive");
+        final Include nullStatus = new Include();
+        nullStatus.setName("status");
+        nullStatus.setMatchNull(true);
+        final Exclude admin = exclude("username");
+        admin.setEquals("admin");
+        final Delete delete = new Delete();
+        delete.setInclusions(List.of(inactive, nullStatus));
+        delete.setExclusions(List.of(admin));
+
+        run(delete);
+
+        assertEquals(List.of("admin", "bob"), remainingUsernames());
     }
 
     @Test

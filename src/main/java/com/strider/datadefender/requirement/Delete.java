@@ -31,7 +31,8 @@ import lombok.Data;
 
 /**
  * JAXB class for a table's &lt;delete&gt; elements, each removing the rows
- * matching its &lt;where&gt; clause less any matching its &lt;exclusions&gt;.
+ * matching its &lt;where&gt; clause and &lt;inclusions&gt; less any matching
+ * its &lt;exclusions&gt;.
  *
  * An empty delete is rejected rather than treated as deleting every row, so
  * removing all rows needs an explicit all="true".
@@ -52,19 +53,25 @@ public class Delete implements TableOperation {
     @XmlElement(name = "exclude")
     private List<Exclude> exclusions;
 
+    @XmlElementWrapper(name = "inclusions")
+    @XmlElement(name = "include")
+    private List<Include> inclusions;
+
     public boolean hasConditions() {
-        return StringUtils.isNotBlank(where) || CollectionUtils.isNotEmpty(exclusions);
+        return StringUtils.isNotBlank(where)
+            || CollectionUtils.emptyIfNull(exclusions).stream().anyMatch(Match::hasConditions)
+            || CollectionUtils.emptyIfNull(inclusions).stream().anyMatch(Match::hasConditions);
     }
 
     public void validate() throws RequirementException {
         if (all && hasConditions()) {
             throw new RequirementException(
-                "A <delete> with all=\"true\" can't also have a <where> or <exclusions>"
+                "A <delete> with all=\"true\" can't also have a <where>, <exclusions> or <inclusions>"
             );
         }
         if (!all && !hasConditions()) {
             throw new RequirementException(
-                "A <delete> needs a <where>, <exclusions>, or all=\"true\" to delete every row"
+                "A <delete> needs a <where>, <exclusions>, <inclusions>, or all=\"true\" to delete every row"
             );
         }
     }

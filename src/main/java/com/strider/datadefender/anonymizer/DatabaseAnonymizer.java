@@ -25,10 +25,11 @@ import com.strider.datadefender.requirement.Anonymize;
 import com.strider.datadefender.requirement.Column;
 import com.strider.datadefender.requirement.Delete;
 import com.strider.datadefender.requirement.Exclude;
+import com.strider.datadefender.requirement.Include;
+import com.strider.datadefender.requirement.Match;
 import com.strider.datadefender.requirement.Requirement;
 import com.strider.datadefender.requirement.Table;
 import com.strider.datadefender.requirement.TableOperation;
-import com.strider.datadefender.utils.LikeMatcher;
 
 import java.lang.reflect.InvocationTargetException;
 import java.sql.Connection;
@@ -36,6 +37,7 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Types;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -133,7 +135,7 @@ public class DatabaseAnonymizer implements IAnonymizer {
             .append(StringUtils.join(columns, ", "))
             .append(" FROM ")
             .append(table.getName())
-            .append(getWhereClause(anonymize.getWhere(), anonymize.getExclusions(), params));
+            .append(getWhereClause(anonymize.getWhere(), anonymize.getExclusions(), anonymize.getInclusions(), params));
 
         final PreparedStatement stmt = dbFactory.getConnection().prepareStatement(
                 query.toString(),
@@ -159,90 +161,87 @@ public class DatabaseAnonymizer implements IAnonymizer {
     }
 
     /**
-     * Builds a " WHERE (...)" clause from a raw where condition and a list of
-     * exclusions, adding bound values to params in placeholder order.
+     * Builds a " WHERE (...)" clause from a raw where condition, exclusions
+     * and inclusions, adding bound values to params in placeholder order.
+     *
+     * Each exclusion condition is ANDed, and the inclusion conditions are
+     * ORed together as one more ANDed condition.
      *
      * @param where
      * @param exclusions
+     * @param inclusions
      * @param params
      * @return the clause, or an empty string if there are no conditions
      */
-    private String getWhereClause(final String where, final List<Exclude> exclusions, final List<String> params) {
-
-        final StringBuilder query = new StringBuilder();
+    private String getWhereClause(
+        final String where,
+        final List<Exclude> exclusions,
+        final List<Include> inclusions,
+        final List<String> params
+    ) {
+        final List<String> conditions = new ArrayList<>();
         if (!StringUtils.isBlank(where)) {
-            query.append(" WHERE (").append(where);
+            conditions.add(where);
         }
 
-        if (exclusions != null) {
-            String separator = " WHERE (";
-            if (query.indexOf(" WHERE (") != -1) {
-                separator = ") AND (";
+        for (final Exclude exc : CollectionUtils.emptyIfNull(exclusions)) {
+            final String col = exc.getName();
+            if (StringUtils.isEmpty(col)) {
+                continue;
             }
-            for (final Exclude exc : exclusions) {
-                final String eq = exc.getEquals();
-                final String lk = exc.getLike();
-                final List<String> in = exc.getExcludeInList();
-                final boolean nl = exc.isExcludeNull();
-                final String col = exc.getName();
-
-                if (col != null && col.length() != 0) {
-                    if (eq != null) {
-                        query.append(separator).append('(').append(col).append(" != ? OR ").append(col).append(" IS NULL)");
-                        params.add(eq);
-                        separator = " AND ";
-                    }
-                    if (lk != null && lk.length() != 0) {
-                        query.append(separator).append('(').append(col).append(" NOT LIKE ? OR ").append(col).append(" IS NULL)");
-                        params.add(lk);
-                        separator = " AND ";
-                    }
-                    if (CollectionUtils.isNotEmpty(in)) {
-                        String qs = "?" + StringUtils.repeat(", ?", in.size() - 1);
-                        query.append(separator).append('(').append(col).append(" NOT IN (")
-                            .append(qs).append(") OR ").append(col).append(" IS NULL)");
-                        params.addAll(in);
-                        separator = " AND ";
-                    }
-                    if (nl) {
-                        query.append(separator).append(col).append(" IS NOT NULL");
-                        separator = " AND ";
-                    }
-                }
+            if (exc.getEquals() != null) {
+                conditions.add("(" + col + " != ? OR " + col + " IS NULL)");
+                params.add(exc.getEquals());
             }
-
-            if (query.indexOf(" WHERE (") != -1) {
-                separator = ") AND (";
+            if (StringUtils.isNotEmpty(exc.getLike())) {
+                conditions.add("(" + col + " NOT LIKE ? OR " + col + " IS NULL)");
+                params.add(exc.getLike());
             }
-
-            for (final Exclude exc : exclusions) {
-                final String neq = exc.getNotEquals();
-                final String nlk = exc.getNotLike();
-                final List<String> nin = exc.getExcludeNotInList();
-                final String col = exc.getName();
-
-                if (neq != null) {
-                    query.append(separator).append(col).append(" = ?");
-                    params.add(neq);
-                    separator = " OR ";
-                }
-                if (nlk != null && nlk.length() != 0) {
-                    query.append(separator).append(col).append(" LIKE ?");
-                    params.add(nlk);
-                    separator = " OR ";
-                }
-                if (CollectionUtils.isNotEmpty(nin)) {
-                    String qs = "?" + StringUtils.repeat(", ?", nin.size() - 1);
-                    query.append(separator).append(col).append(" IN (").append(qs).append(")");
-                    params.addAll(nin);
-                    separator = " OR ";
-                }
+            final List<String> in = exc.getInList();
+            if (!in.isEmpty()) {
+                conditions.add("(" + col + " NOT IN (" + getPlaceholders(in.size()) + ") OR " + col + " IS NULL)");
+                params.addAll(in);
+            }
+            if (exc.isMatchNull()) {
+                conditions.add(col + " IS NOT NULL");
             }
         }
-        if (query.indexOf(" WHERE (") != -1) {
-            query.append(')');
+
+        final List<String> anyOf = new ArrayList<>();
+        for (final Include inc : CollectionUtils.emptyIfNull(inclusions)) {
+            final String col = inc.getName();
+            if (StringUtils.isEmpty(col)) {
+                continue;
+            }
+            if (inc.getEquals() != null) {
+                anyOf.add(col + " = ?");
+                params.add(inc.getEquals());
+            }
+            if (StringUtils.isNotEmpty(inc.getLike())) {
+                anyOf.add(col + " LIKE ?");
+                params.add(inc.getLike());
+            }
+            final List<String> in = inc.getInList();
+            if (!in.isEmpty()) {
+                anyOf.add(col + " IN (" + getPlaceholders(in.size()) + ")");
+                params.addAll(in);
+            }
+            if (inc.isMatchNull()) {
+                anyOf.add(col + " IS NULL");
+            }
         }
-        return query.toString();
+        if (!anyOf.isEmpty()) {
+            conditions.add(String.join(" OR ", anyOf));
+        }
+
+        if (conditions.isEmpty()) {
+            return "";
+        }
+        return " WHERE (" + String.join(") AND (", conditions) + ")";
+    }
+
+    private static String getPlaceholders(final int count) {
+        return "?" + StringUtils.repeat(", ?", count - 1);
     }
 
     /**
@@ -255,8 +254,10 @@ public class DatabaseAnonymizer implements IAnonymizer {
     private void deleteRows(final Table table, final Delete delete) throws DatabaseException {
 
         final List<String> params = new LinkedList<>();
-        final String whereClause = getWhereClause(delete.getWhere(), delete.getExclusions(), params);
-        // Exclusions with no comparison attributes produce no SQL, which
+        final String whereClause = getWhereClause(
+            delete.getWhere(), delete.getExclusions(), delete.getInclusions(), params
+        );
+        // Exclusions or inclusions without a column name produce no SQL, which
         // would otherwise turn into an unconditional delete.
         if (!delete.isAll() && whereClause.isEmpty()) {
             throw new DatabaseException(
@@ -289,75 +290,39 @@ public class DatabaseAnonymizer implements IAnonymizer {
     }
 
     /**
-     * Returns true if the current column's value is excluded by the rulesets
-     * defined by the Requirements.
+     * Returns true if the current column's value shouldn't be anonymized: it
+     * matches one of the column's exclusions, or the column has inclusions
+     * and it matches none of them.
      *
-     * @param db
      * @param row
      * @param column
-     * @return the columns value
+     * @return
      * @throws SQLException
      */
     boolean isExcludedColumn(final ResultSet row, final Column column) throws SQLException {
 
-        final String columnName = column.getName();
-
-        final List<Exclude> exclusions = column.getExclusions();
-        boolean hasInclusions = false;
-        boolean passedInclusion = false;
-
-        if (exclusions != null) {
-            for (final Exclude exc : exclusions) {
-                String name = exc.getName();
-                final String eq = exc.getEquals();
-                final String lk = exc.getLike();
-                final String neq = exc.getNotEquals();
-                final String nlk = exc.getNotLike();
-                final List<String> in = exc.getExcludeInList();
-                final List<String> nin = exc.getExcludeNotInList();
-                final boolean nl = exc.isExcludeNull();
-                if (name == null || name.length() == 0) {
-                    name = columnName;
-                }
-                final String testValue = row.getString(name);
-
-                if (nl && testValue == null) {
-                    return true;
-                } else if (eq != null && eq.equals(testValue)) {
-                    return true;
-                } else if (lk != null && lk.length() != 0) {
-                    final LikeMatcher matcher = new LikeMatcher(lk);
-                    if (matcher.matches(testValue)) {
-                        return true;
-                    }
-                }
-                if (in.contains(testValue)) {
-                    return true;
-                }
-
-                if (neq != null) {
-                    hasInclusions = true;
-                    if (neq.equals(testValue)) {
-                        passedInclusion = true;
-                    }
-                }
-                if (nlk != null && nlk.length() != 0) {
-                    hasInclusions = true;
-                    final LikeMatcher matcher = new LikeMatcher(nlk);
-                    if (matcher.matches(testValue)) {
-                        passedInclusion = true;
-                    }
-                }
-                if (!nin.isEmpty()) {
-                    hasInclusions = true;
-                    if (nin.contains(testValue)) {
-                        passedInclusion = true;
-                    }
-                }
+        for (final Exclude exc : column.getExclusions()) {
+            if (exc.matches(getMatchValue(row, column, exc))) {
+                return true;
             }
         }
 
-        return hasInclusions && !passedInclusion;
+        boolean hasInclusions = false;
+        for (final Include inc : CollectionUtils.emptyIfNull(column.getInclusions())) {
+            if (!inc.hasConditions()) {
+                continue;
+            }
+            hasInclusions = true;
+            if (inc.matches(getMatchValue(row, column, inc))) {
+                return false;
+            }
+        }
+        return hasInclusions;
+    }
+
+    private String getMatchValue(final ResultSet row, final Column column, final Match match) throws SQLException {
+        final String name = StringUtils.isEmpty(match.getName()) ? column.getName() : match.getName();
+        return row.getString(name);
     }
 
     /**
