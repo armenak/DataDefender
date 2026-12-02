@@ -18,6 +18,7 @@ package com.strider.datadefender.requirement.file;
 import com.strider.datadefender.requirement.Delete;
 import com.strider.datadefender.requirement.Insert;
 import com.strider.datadefender.requirement.Requirement;
+import com.strider.datadefender.requirement.Table;
 import com.strider.datadefender.requirement.TableOperation;
 
 import java.util.List;
@@ -56,6 +57,31 @@ public class LoaderInsertTest {
         final List<Insert.Value> second = insert.getRows().get(1).getValues();
         assertEquals(" test-user ", second.get(0).getLiteralValue());
         assertEquals("2", second.get(1).getLiteralValue());
+    }
+
+    @Test
+    public void testLoadsMatchSettings() throws Exception {
+        final Table table = load("insert-match.xml").getTables().get(0);
+        final List<Insert> inserts = table.getOperations(Insert.class);
+
+        assertEquals(Insert.IfExists.UPDATE, inserts.get(0).getIfExists());
+        assertEquals(List.of("username", "email"), inserts.get(0).getMatchColumns(table));
+
+        assertEquals(Insert.IfExists.SKIP, inserts.get(1).getIfExists());
+        assertEquals(List.of("id"), inserts.get(1).getMatchColumns(table));
+
+        assertEquals(Insert.IfExists.ERROR, inserts.get(2).getIfExists());
+        assertEquals(List.of(), inserts.get(2).getMatchColumns(table));
+    }
+
+    @Test
+    public void testRejectsSkipWithoutMatchOrKey() {
+        assertThrows(JAXBException.class, () -> load("insert-skip-no-key.xml"));
+    }
+
+    @Test
+    public void testRejectsRowMissingMatchValue() {
+        assertThrows(JAXBException.class, () -> load("insert-missing-match-value.xml"));
     }
 
     @Test

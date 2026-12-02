@@ -29,6 +29,7 @@ import java.sql.DriverManager;
 import java.sql.ResultSet;
 import java.sql.Statement;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 import org.junit.jupiter.api.AfterEach;
@@ -78,6 +79,7 @@ public class DatabaseAnonymizerInsertTest {
 
     private void run(final TableOperation... operations) throws Exception {
         final Table table = new Table("accounts");
+        table.setPrimaryKey("id");
         table.getOperations().addAll(List.of(operations));
         final Requirement requirement = new Requirement();
         requirement.setTables(List.of(table));
@@ -147,6 +149,87 @@ public class DatabaseAnonymizerInsertTest {
         run(delete, insert);
 
         assertEquals(2, accounts().size());
+    }
+
+    private static Insert matching(final String match, final Insert.IfExists ifExists, final Insert.Row... rows) {
+        final Insert insert = new Insert(List.of(rows));
+        insert.setMatch(match);
+        insert.setIfExists(ifExists);
+        return insert;
+    }
+
+    @Test
+    public void testSkipExistingRows() throws Exception {
+        final Insert insert = matching("username", Insert.IfExists.SKIP,
+            row(value("id", "5"), value("username", "existing"), value("role_id", "9")),
+            row(value("id", "2"), value("username", "test-user"), value("role_id", "1"))
+        );
+
+        run(insert);
+        run(insert);
+
+        final List<List<Object>> rows = accounts();
+        assertEquals(2, rows.size());
+        assertEquals(List.of(1, "existing", 2), rows.get(0).subList(0, 3));
+        assertEquals(List.of(2, "test-user", 1), rows.get(1).subList(0, 3));
+    }
+
+    @Test
+    public void testUpdateExistingRows() throws Exception {
+        final Insert insert = matching("username", Insert.IfExists.UPDATE,
+            row(value("username", "existing"), value("role_id", "9"), value("notes", "reset")),
+            row(value("id", "2"), value("username", "test-user"), value("role_id", "1"))
+        );
+
+        run(insert);
+        run(insert);
+
+        final List<List<Object>> rows = accounts();
+        assertEquals(2, rows.size());
+        assertEquals(Arrays.asList(1, "existing", 9, null, "reset"), rows.get(0));
+        assertEquals(List.of(2, "test-user", 1), rows.get(1).subList(0, 3));
+    }
+
+    @Test
+    public void testMatchedRowWithErrorRollsBack() throws Exception {
+        final Insert insert = matching("username", Insert.IfExists.ERROR,
+            row(value("id", "2"), value("username", "test-user")),
+            row(value("id", "3"), value("username", "existing"))
+        );
+
+        final DatabaseException ex = assertThrows(DatabaseException.class, () -> run(insert));
+
+        assertTrue(ex.getMessage().contains("username=existing"), ex.getMessage());
+        assertEquals(1, accounts().size());
+    }
+
+    @Test
+    public void testNullMatchValue() throws Exception {
+        final Insert insert = matching("username,created", Insert.IfExists.SKIP,
+            row(value("id", "2"), value("username", "existing"), nullValue("created")),
+            row(value("id", "3"), value("username", "existing"), value("created", "2024-05-01"))
+        );
+
+        run(insert);
+
+        final List<List<Object>> rows = accounts();
+        assertEquals(2, rows.size());
+        assertEquals(3, rows.get(1).get(0));
+    }
+
+    @Test
+    public void testMatchDefaultsToPrimaryKey() throws Exception {
+        final Insert insert = matching(null, Insert.IfExists.SKIP,
+            row(value("id", "1"), value("username", "replaced")),
+            row(value("id", "2"), value("username", "test-user"))
+        );
+
+        run(insert);
+
+        final List<List<Object>> rows = accounts();
+        assertEquals(2, rows.size());
+        assertEquals("existing", rows.get(0).get(1));
+        assertEquals("test-user", rows.get(1).get(1));
     }
 
     @Test

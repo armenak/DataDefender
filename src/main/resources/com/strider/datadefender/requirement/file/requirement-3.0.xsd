@@ -102,6 +102,17 @@
     <xs:sequence>
       <xs:element name="row" type="insert-row" maxOccurs="unbounded"/>
     </xs:sequence>
+    <!-- comma-separated columns to look an existing row up by -->
+    <xs:attribute name="match" type="xs:string"/>
+    <xs:attribute name="if-exists" default="error">
+      <xs:simpleType>
+        <xs:restriction base="xs:string">
+          <xs:enumeration value="error"/>
+          <xs:enumeration value="skip"/>
+          <xs:enumeration value="update"/>
+        </xs:restriction>
+      </xs:simpleType>
+    </xs:attribute>
   </xs:complexType>
   <xs:complexType name="insert-row">
     <xs:sequence>

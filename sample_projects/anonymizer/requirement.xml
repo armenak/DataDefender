@@ -174,8 +174,9 @@
       </anonymize>
       <!-- listed after the anonymize, so the inserted rows aren't anonymized.
          Values are literals, converted to each column's type by the driver;
-         columns left out of a row get their default -->
-      <insert>
+         columns left out of a row get their default.  A row with the same
+         username is updated instead, so the file can be run again -->
+      <insert match="username" if-exists="update">
         <row>
           <value column="username">test-admin</value>
           <value column="password">ae2b1fca515949e5d54fb22b8ed95575</value>

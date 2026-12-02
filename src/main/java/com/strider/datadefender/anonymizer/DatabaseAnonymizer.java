@@ -53,6 +53,7 @@ import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.collections4.CollectionUtils;
@@ -406,8 +407,152 @@ public class DatabaseAnonymizer implements IAnonymizer {
     }
 
     /**
+     * Returns a cached prepared statement for the passed SQL.
+     *
+     * @param con
+     * @param statements
+     * @param sql
+     * @return
+     * @throws SQLException
+     */
+    private PreparedStatement getStatement(
+        final Connection con,
+        final Map<String, PreparedStatement> statements,
+        final String sql
+    ) throws SQLException {
+        PreparedStatement stmt = statements.get(sql);
+        if (stmt == null) {
+            log.debug("Preparing: {}", sql);
+            stmt = con.prepareStatement(sql);
+            statements.put(sql, stmt);
+        }
+        return stmt;
+    }
+
+    /**
+     * Binds the passed insert values starting at paramIndex, converting each
+     * to its column's SQL type.
+     *
+     * @return the next parameter index
+     */
+    private int bindInsertValues(
+        final PreparedStatement stmt,
+        int paramIndex,
+        final List<Insert.Value> values,
+        final Map<String, Integer> types
+    ) throws SQLException {
+        for (final Insert.Value value : values) {
+            final int sqlType = types.get(value.getColumn());
+            final String literal = value.getLiteralValue();
+            if (literal == null) {
+                stmt.setNull(paramIndex, sqlType);
+            } else {
+                stmt.setObject(paramIndex, literal, sqlType);
+            }
+            ++paramIndex;
+        }
+        return paramIndex;
+    }
+
+    private static List<Insert.Value> getRowValues(final Insert.Row row, final List<String> columns, final boolean in) {
+        return row.getValues().stream()
+            .filter((v) -> columns.contains(v.getColumn()) == in)
+            .collect(Collectors.toList());
+    }
+
+    /**
+     * Builds the condition matching a row's values for the match columns,
+     * adding the non-null values to bind to the passed list.
+     *
+     * @param row
+     * @param matchColumns
+     * @param bindValues
+     * @return
+     */
+    private static String getMatchCondition(
+        final Insert.Row row,
+        final List<String> matchColumns,
+        final List<Insert.Value> bindValues
+    ) {
+        final List<String> conditions = new ArrayList<>();
+        for (final Insert.Value value : getRowValues(row, matchColumns, true)) {
+            if (value.getLiteralValue() == null) {
+                conditions.add(value.getColumn() + " IS NULL");
+            } else {
+                conditions.add(value.getColumn() + " = ?");
+                bindValues.add(value);
+            }
+        }
+        return String.join(" AND ", conditions);
+    }
+
+    private boolean rowExists(
+        final Connection con,
+        final Map<String, PreparedStatement> statements,
+        final Table table,
+        final Insert.Row row,
+        final List<String> matchColumns,
+        final Map<String, Integer> types
+    ) throws SQLException {
+        final List<Insert.Value> bindValues = new ArrayList<>();
+        final String sql = "SELECT COUNT(*) FROM " + table.getName()
+            + " WHERE " + getMatchCondition(row, matchColumns, bindValues);
+        final PreparedStatement stmt = getStatement(con, statements, sql);
+        bindInsertValues(stmt, 1, bindValues, types);
+        try (ResultSet rs = stmt.executeQuery()) {
+            return rs.next() && rs.getInt(1) > 0;
+        }
+    }
+
+    /**
+     * Updates the rows matching the passed row's match column values with its
+     * other values.
+     *
+     * @return false if the row has no values besides its match columns
+     */
+    private boolean updateMatchingRows(
+        final Connection con,
+        final Map<String, PreparedStatement> statements,
+        final Table table,
+        final Insert.Row row,
+        final List<String> matchColumns,
+        final Map<String, Integer> types
+    ) throws SQLException {
+        final List<Insert.Value> setValues = getRowValues(row, matchColumns, false);
+        if (setValues.isEmpty()) {
+            return false;
+        }
+        final List<Insert.Value> bindValues = new ArrayList<>();
+        final String sql = "UPDATE " + table.getName() + " SET "
+            + setValues.stream().map((v) -> v.getColumn() + " = ?").collect(Collectors.joining(", "))
+            + " WHERE " + getMatchCondition(row, matchColumns, bindValues);
+        final PreparedStatement stmt = getStatement(con, statements, sql);
+        final int paramIndex = bindInsertValues(stmt, 1, setValues, types);
+        bindInsertValues(stmt, paramIndex, bindValues, types);
+        stmt.executeUpdate();
+        return true;
+    }
+
+    private void insertRow(
+        final Connection con,
+        final Map<String, PreparedStatement> statements,
+        final Table table,
+        final Insert.Row row,
+        final Map<String, Integer> types
+    ) throws SQLException {
+        final List<String> columns = row.getColumnNames();
+        final String sql = "INSERT INTO " + table.getName() + " (" + String.join(", ", columns)
+            + ") VALUES (" + getPlaceholders(columns.size()) + ")";
+        final PreparedStatement stmt = getStatement(con, statements, sql);
+        bindInsertValues(stmt, 1, row.getValues(), types);
+        stmt.executeUpdate();
+    }
+
+    /**
      * Inserts the rows of the passed insert operation in order, in a single
-     * transaction that's rolled back if any row fails.
+     * transaction that's rolled back if any row fails.  Rows with match
+     * columns are looked up first, and skipped, updated or reported as an
+     * error if they already exist, per the insert's if-exists setting.
      *
      * @param table
      * @param insert
@@ -417,40 +562,51 @@ public class DatabaseAnonymizer implements IAnonymizer {
 
         log.info("Table [{}]. Inserting rows ...", table.getName());
         final Connection updateCon = dbFactory.getUpdateConnection();
+        final List<String> matchColumns = insert.getMatchColumns(table);
         final Map<String, PreparedStatement> statements = new HashMap<>();
+        int inserted = 0;
+        int updated = 0;
+        int skipped = 0;
         try {
             final Map<String, Integer> types = getColumnSqlTypes(updateCon, table, insert.getColumnNames());
             for (final Insert.Row row : insert.getRows()) {
-                final List<String> columns = row.getColumnNames();
-                final String sql = "INSERT INTO " + table.getName() + " (" + String.join(", ", columns)
-                    + ") VALUES (" + getPlaceholders(columns.size()) + ")";
-                PreparedStatement stmt = statements.get(sql);
-                if (stmt == null) {
-                    log.debug("Inserting with: {}", sql);
-                    stmt = updateCon.prepareStatement(sql);
-                    statements.put(sql, stmt);
-                }
-                int paramIndex = 1;
-                for (final Insert.Value value : row.getValues()) {
-                    final int sqlType = types.get(value.getColumn());
-                    final String insertValue = value.getLiteralValue();
-                    if (insertValue == null) {
-                        stmt.setNull(paramIndex, sqlType);
+                if (!matchColumns.isEmpty()
+                    && rowExists(updateCon, statements, table, row, matchColumns, types)) {
+                    if (insert.getIfExists() == Insert.IfExists.SKIP) {
+                        ++skipped;
+                    } else if (insert.getIfExists() == Insert.IfExists.UPDATE) {
+                        if (updateMatchingRows(updateCon, statements, table, row, matchColumns, types)) {
+                            ++updated;
+                        } else {
+                            ++skipped;
+                        }
                     } else {
-                        stmt.setObject(paramIndex, insertValue, sqlType);
+                        throw new DatabaseException(
+                            "A row matching " + getRowValues(row, matchColumns, true).stream()
+                                .map((v) -> v.getColumn() + "=" + v.getLiteralValue())
+                                .collect(Collectors.joining(", "))
+                            + " already exists in table " + table.getName()
+                        );
                     }
-                    ++paramIndex;
+                    continue;
                 }
-                stmt.executeUpdate();
+                insertRow(updateCon, statements, table, row, types);
+                ++inserted;
             }
             updateCon.commit();
-            log.info("Table [{}]. Inserted {} rows", table.getName(), insert.getRows().size());
-        } catch (SQLException ex) {
+            log.info(
+                "Table [{}]. Inserted {}, updated {}, skipped {} rows",
+                table.getName(), inserted, updated, skipped
+            );
+        } catch (SQLException | DatabaseException ex) {
             log.error(ex.toString());
             try {
                 updateCon.rollback();
             } catch (SQLException rollbackEx) {
                 log.error("Rollback failed: {}", rollbackEx.toString());
+            }
+            if (ex instanceof DatabaseException) {
+                throw (DatabaseException) ex;
             }
             throw new DatabaseException("Exception inserting into table " + table.getName(), ex);
         } finally {

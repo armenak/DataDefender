@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<anonymizer xmlns="https://armenak.github.io/DataDefender/anonymizer">
+  <anonymizer-version>3.0</anonymizer-version>
+  <project>Insert Test</project>
+  <project-version>1.0</project-version>
+  <tables>
+    <table name="users" primary-key="id">
+      <insert match="username" if-exists="skip">
+        <row>
+          <value column="username">test-user</value>
+        </row>
+        <row>
+          <value column="email">no-username@example.com</value>
+        </row>
+      </insert>
+    </table>
+  </tables>
+</anonymizer>

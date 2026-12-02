@@ -461,7 +461,9 @@ Each ```<table>``` lists one or more operations, run in the order they appear:
 - ```<delete>``` deletes the rows matching its ```<where>``` and not matching its ```<exclusions>``` (rows matching an exclusion are kept).  An empty ```<delete/>``` is rejected; use ```<delete all="true"/>``` to delete every row.
 - ```<execute>``` runs the single SQL statement it contains, e.g. to disable triggers around other operations.
 - ```<truncate/>``` removes every row with ```TRUNCATE TABLE```, which is much faster than ```<delete all="true"/>``` on large tables.  Most databases refuse to truncate a table referenced by a foreign key, and some (e.g. MySQL and Oracle) commit a truncate immediately, so it can't be rolled back; use ```<delete all="true"/>``` in those cases.
-- ```<insert>``` inserts the ```<row>``` elements under it, in order and in one transaction that's rolled back if a row fails.  Each ```<value column="name">``` holds a literal value, converted by the JDBC driver to the column's type; ```<value column="name" null="true"/>``` inserts NULL, and columns left out of a row get their default.  Put an ```<insert>``` after any ```<anonymize>``` to keep its rows from being anonymized, and after a ```<delete>``` of the same rows to make re-running the file safe.
+- ```<insert>``` inserts the ```<row>``` elements under it, in order and in one transaction that's rolled back if a row fails.  Each ```<value column="name">``` holds a literal value, converted by the JDBC driver to the column's type; ```<value column="name" null="true"/>``` inserts NULL, and columns left out of a row get their default.  Put an ```<insert>``` after any ```<anonymize>``` to keep its rows from being anonymized.
+
+  To make re-running the file safe, give the ```<insert>``` a ```match``` attribute naming the column(s) that identify an existing row (comma-separated), and an ```if-exists``` attribute saying what to do when one is found: ```skip``` leaves it alone, ```update``` sets its other columns to the row's values, and ```error``` (the default) stops with an error.  Each row is looked up by its own values for the match columns, so every row needs a value for each of them.  With ```skip``` or ```update``` and no ```match```, rows are matched by the table's primary key.
 
 Each ```<anonymize>``` and ```<delete>``` has its own ```<where>```, ```<exclusions>``` and ```<inclusions>```.  Tables are processed in the order listed, so put tables referencing another by foreign key first when deleting.
 
@@ -507,7 +509,7 @@ Exclusions and inclusions can also be set on a single ```<column>```, where they
       ...
     </columns>
   </anonymize>
-  <insert>
+  <insert match="username" if-exists="update">
     <row>
       <value column="username">test-admin</value>
       <value column="role_id">1</value>
