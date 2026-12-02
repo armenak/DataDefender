@@ -23,5 +23,15 @@ if [ ! -f "$app_home/lib/DataDefender.jar" ]; then
     exit 1
 fi
 
-exec java -cp "extensions/*:extensions:lib/*:lib:$app_home/lib/*" \
+# A project's own log4j2 configuration overrides the default in the jar.
+log_config=""
+for f in log4j2.properties log4j2.xml log4j2.json; do
+    if [ -f "$f" ]; then
+        log_config="$PWD/$f"
+        break
+    fi
+done
+
+exec java ${log_config:+"-Dlog4j2.configurationFile=$log_config"} \
+    -cp "extensions/*:extensions:lib/*:lib:$app_home/lib/*" \
     com.strider.datadefender.DataDefender "$@"

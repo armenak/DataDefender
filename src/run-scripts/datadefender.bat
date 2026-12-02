@@ -15,4 +15,10 @@ if not exist "%APP_HOME%\lib\DataDefender.jar" (
     exit /b 1
 )
 
-java -cp "extensions/*;extensions;lib/*;lib;%APP_HOME%\lib\*" com.strider.datadefender.DataDefender %*
+rem A project's own log4j2 configuration overrides the default in the jar.
+set LOG_CONFIG=
+for %%F in (log4j2.properties log4j2.xml log4j2.json) do (
+    if not defined LOG_CONFIG if exist "%%F" set LOG_CONFIG="-Dlog4j2.configurationFile=%CD%\%%F"
+)
+
+java %LOG_CONFIG% -cp "extensions/*;extensions;lib/*;lib;%APP_HOME%\lib\*" com.strider.datadefender.DataDefender %*
