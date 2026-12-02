@@ -32,7 +32,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import org.apache.commons.collections4.IterableUtils;
-import org.apache.commons.lang3.StringUtils;
+import org.apache.commons.lang3.Strings;
 
 import lombok.extern.log4j.Log4j2;
 
@@ -197,7 +197,7 @@ public class Table extends DatabaseAwareRequirementFunction {
         final StringBuilder sb = new StringBuilder();
         sb.append(String.format("SELECT DISTINCT %s FROM %s", column, table));
         if (excludeEmpty) {
-            if (StringUtils.equalsIgnoreCase("oracle", dbFactory.getVendorName())) {
+            if (Strings.CI.equals("oracle", dbFactory.getVendorName())) {
                 sb.append(String.format(" WHERE %s IS NOT NULL", column, column));
             } else {
                 sb.append(String.format(" WHERE %s IS NOT NULL AND %s <> ''", column, column));
@@ -232,7 +232,7 @@ public class Table extends DatabaseAwareRequirementFunction {
         final StringBuilder sb = new StringBuilder();
         sb.append(String.format("SELECT DISTINCT %s FROM %s", column, table));
         if (excludeEmpty) {
-            if (StringUtils.equalsIgnoreCase("oracle", dbFactory.getVendorName())) {
+            if (Strings.CI.equals("oracle", dbFactory.getVendorName())) {
                 sb.append(String.format(" WHERE %s IS NOT NULL", column, column));
             } else {
                 sb.append(String.format(" WHERE %s IS NOT NULL AND %s <> ''", column, column));
@@ -268,7 +268,7 @@ public class Table extends DatabaseAwareRequirementFunction {
         final StringBuilder sb = new StringBuilder();
         sb.append(String.format("SELECT DISTINCT %s FROM %s", column, table));
         if (excludeEmpty) {
-            if (StringUtils.equalsIgnoreCase("oracle", dbFactory.getVendorName())) {
+            if (Strings.CI.equals("oracle", dbFactory.getVendorName())) {
                 sb.append(String.format(" WHERE %s IS NOT NULL", column, column));
             } else {
                 sb.append(String.format(" WHERE %s IS NOT NULL AND %s <> ''", column, column));

@@ -33,7 +33,7 @@ import jakarta.xml.bind.annotation.XmlElements;
 import jakarta.xml.bind.annotation.XmlRootElement;
 
 import org.apache.commons.collections4.CollectionUtils;
-import org.apache.commons.lang3.StringUtils;
+import org.apache.commons.lang3.Strings;
 
 import lombok.AccessLevel;
 import lombok.Data;
@@ -146,9 +146,9 @@ public class Requirement {
                 if (s.equalsIgnoreCase(r)) {
                     return true;
                 } else if (s.contains(".") && !r.contains(".")) {
-                    return StringUtils.endsWithIgnoreCase(s, "." + r);
+                    return Strings.CI.endsWith(s, "." + r);
                 } else if (r.contains(".") && !s.contains(".")) {
-                    return StringUtils.endsWithIgnoreCase(r, "." + s);
+                    return Strings.CI.endsWith(r, "." + s);
                 }
                 return false;
             })

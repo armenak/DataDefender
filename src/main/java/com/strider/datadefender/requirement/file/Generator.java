@@ -43,7 +43,7 @@ import jakarta.xml.bind.JAXBException;
 import jakarta.xml.bind.Marshaller;
 
 import org.apache.commons.collections4.CollectionUtils;
-import org.apache.commons.lang3.StringUtils;
+import org.apache.commons.lang3.Strings;
 import org.xml.sax.SAXException;
 
 import lombok.extern.log4j.Log4j2;
@@ -183,7 +183,7 @@ public class Generator {
         return CollectionUtils
             .emptyIfNull(arguments)
             .stream()
-            .filter((a) -> StringUtils.equals(a.getName(), "file"))
+            .filter((a) -> Strings.CS.equals(a.getName(), "file"))
             .findAny()
             .orElse(null);
     }
