@@ -18,7 +18,9 @@ package com.strider.datadefender.requirement.registry;
 import com.strider.datadefender.database.IDbFactory;
 import com.strider.datadefender.requirement.Anonymize;
 import com.strider.datadefender.requirement.Column;
+import com.strider.datadefender.requirement.PlanOwner;
 import com.strider.datadefender.requirement.Requirement;
+import com.strider.datadefender.requirement.plan.Plan;
 
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
@@ -115,11 +117,20 @@ public class ClassAndFunctionRegistry {
         return clazz.getCanonicalName();
     }
 
-    private static Stream<Column> getColumns(final Requirement requirements) {
-        return requirements.getTables().stream()
+    /**
+     * Returns the plans of every column and of every JSON path in a column.
+     */
+    private static Stream<Plan> getPlans(final Requirement requirements) {
+        final List<Column> columns = requirements.getTables().stream()
             .flatMap((t) -> t.getOperations(Anonymize.class).stream())
             .flatMap((a) -> a.getColumns().stream())
-            .filter((c) -> c.getResolvedPlan() != null);
+            .collect(Collectors.toList());
+        return Stream.concat(
+            columns.stream(),
+            columns.stream().flatMap((c) -> CollectionUtils.emptyIfNull(c.getJsonPaths()).stream())
+        )
+            .map(PlanOwner::getResolvedPlan)
+            .filter((p) -> p != null);
     }
 
     public void registerFunctions(Requirement requirements)
@@ -131,10 +142,8 @@ public class ClassAndFunctionRegistry {
 
         log.debug("Number of tables: {}", () -> CollectionUtils.emptyIfNull(requirements.getTables()).size());
         List<Method> fns = Stream.concat(
-            getColumns(requirements)
-                .flatMap((c) -> c.getResolvedPlan().getFunctions().stream()),
-            getColumns(requirements)
-                .map((c) -> c.getResolvedPlan().getCombiner())
+            getPlans(requirements).flatMap((p) -> p.getFunctions().stream()),
+            getPlans(requirements).map((p) -> p.getCombiner())
         )
             .filter((fn) -> fn != null)     // combiner could be null
             .map((fn) -> fn.getFunction())

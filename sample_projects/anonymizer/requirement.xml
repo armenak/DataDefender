@@ -186,6 +186,36 @@
         </row>
       </insert>
     </table>
+    <!-- values inside a column holding JSON, selected with JSONPath -->
+    <table name="submissions" primary-key="id">
+      <anonymize>
+        <columns>
+          <column name="form_data">
+            <json>
+              <path select="$.studentId">
+                <plan>
+                  <function name="Core#randomStringFromPattern">
+                    <argument name="pattern" value="[0-9]{8}"/>
+                  </function>
+                </plan>
+              </path>
+              <!-- '..' matches at any depth -->
+              <path select="$..essay">
+                <plan-ref ref-id="lipsum-similar"/>
+              </path>
+              <!-- '[*]' matches each element of an array -->
+              <path select="$.contacts[*].email">
+                <plan>
+                  <function name="Bio#randomEmail">
+                    <argument name="domainName" value="unreal.mydomain.com"/>
+                  </function>
+                </plan>
+              </path>
+            </json>
+          </column>
+        </columns>
+      </anonymize>
+    </table>
     <table name="forms-fields">
       <!-- updates happen using the specified primary key(s) in the generated where clause of the update query -->
       <primary-key>

@@ -15,7 +15,7 @@
  */
 package com.strider.datadefender.requirement.plan;
 
-import com.strider.datadefender.requirement.Column;
+import com.strider.datadefender.requirement.PlanOwner;
 import java.lang.reflect.InvocationTargetException;
 
 import jakarta.xml.bind.Unmarshaller;
@@ -66,10 +66,9 @@ public class PlanRef {
         log.debug("Unmarshalling plan-ref");
         log.debug("ref-id: {}", () -> ref.getId());
 
-        if (!(parent instanceof Column)) {
+        if (!(parent instanceof PlanOwner)) {
             return;
         }
-        final Class<?> columnType = ((Column) parent).getType();
-        ref.initialize(columnType);
+        ref.initialize(((PlanOwner) parent).getType());
     }
 }

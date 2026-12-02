@@ -779,7 +779,8 @@ public class DatabaseAnonymizer implements IAnonymizer {
         final Collection<String> keyNames,
         final ResultSet row,
         final TableMetaData tableMetaData,
-        final Map<String, Set<String>> uniqueValues
+        final Map<String, Set<String>> uniqueValues,
+        final Set<String> otherTypeColumns
     ) throws SQLException,
              NoSuchMethodException,
              SecurityException,
@@ -805,9 +806,14 @@ public class DatabaseAnonymizer implements IAnonymizer {
                 final int columnIndex = ++fieldIndex;
                 columnIndexes.put(columnName, columnIndex);
             }
+            final boolean otherType = otherTypeColumns.contains(columnName.toLowerCase(Locale.ROOT));
             if (isExcludedColumn(row, column)) {
                 final String columnValue = row.getString(columnName);
-                updateStmt.setString(columnIndexes.get(columnName), columnValue);
+                if (otherType) {
+                    updateStmt.setObject(columnIndexes.get(columnName), columnValue, Types.OTHER);
+                } else {
+                    updateStmt.setString(columnIndexes.get(columnName), columnValue);
+                }
                 log.debug("Excluding column: " + columnName + " with value: " + columnValue);
                 continue;
             }
@@ -836,6 +842,8 @@ public class DatabaseAnonymizer implements IAnonymizer {
             log.debug("type= " + (colValue != null ? colValue.getClass() : "null"));
             if (colValue == null) {
                 updateStmt.setNull(columnIndexes.get(columnName), Types.NULL);
+            } else if (otherType) {
+                updateStmt.setObject(columnIndexes.get(columnName), colValue, Types.OTHER);
             } else {
                 updateStmt.setObject(columnIndexes.get(columnName), colValue);
             }
@@ -850,6 +858,26 @@ public class DatabaseAnonymizer implements IAnonymizer {
     }
 
     /**
+     * Returns the lower-cased names of PostgreSQL json and jsonb columns in
+     * the passed result set, which must be bound as Types.OTHER since
+     * PostgreSQL rejects them as strings.
+     */
+    private Set<String> getOtherTypeColumns(final ResultSet rs) throws SQLException {
+        final Set<String> columns = new HashSet<>();
+        if (!"postgresql".equalsIgnoreCase(dbFactory.getVendorName())) {
+            return columns;
+        }
+        final ResultSetMetaData meta = rs.getMetaData();
+        for (int i = 1; i <= meta.getColumnCount(); ++i) {
+            final String typeName = meta.getColumnTypeName(i);
+            if ("json".equalsIgnoreCase(typeName) || "jsonb".equalsIgnoreCase(typeName)) {
+                columns.add(meta.getColumnName(i).toLowerCase(Locale.ROOT));
+            }
+        }
+        return columns;
+    }
+
+    /**
      * Returns the column's new value for the row, truncated to fit the column.
      */
     private Object getNewColumnValue(final Column column, final ResultSet row, final TableMetaData tableMetaData)
@@ -859,8 +887,9 @@ public class DatabaseAnonymizer implements IAnonymizer {
         InstantiationException {
 
         final Object value = column.getNewValue(row);
-        if (value == null) {
-            return null;
+        // Truncating would leave invalid JSON; better the database reject it.
+        if (value == null || column.isJson()) {
+            return value;
         }
         return getTruncatedColumnValue(value, column.getName(), tableMetaData);
     }
@@ -957,6 +986,10 @@ public class DatabaseAnonymizer implements IAnonymizer {
             rs = selectStmt.executeQuery();
 
             final TableMetaData tableMetaData = dbFactory.fetchMetaData().getMetaDataFor(rs);
+            final Set<String> otherTypeColumns = getOtherTypeColumns(rs);
+            for (final Column column : tableColumns) {
+                column.setInvalidJsonCount(0);
+            }
 
             final String updateString = getUpdateQuery(table, colNames, keyNames);
             updateStmt = updateCon.prepareStatement(updateString);
@@ -966,7 +999,7 @@ public class DatabaseAnonymizer implements IAnonymizer {
 
             try (ProgressBar pb = new ProgressBar("Anonymizing table " + table.getName() + "...", total)) {
                 while (rs.next()) {
-                    anonymizeRow(updateStmt, tableColumns, keyNames, rs, tableMetaData, uniqueValues);
+                    anonymizeRow(updateStmt, tableColumns, keyNames, rs, tableMetaData, uniqueValues, otherTypeColumns);
                     batchCounter++;
                     if (batchCounter == batchSize) {
                         updateStmt.executeBatch();
@@ -988,6 +1021,15 @@ public class DatabaseAnonymizer implements IAnonymizer {
             updateStmt.close();
             rs.close();
             log.debug("Closing open resources");
+
+            for (final Column column : tableColumns) {
+                if (column.getInvalidJsonCount() > 0) {
+                    log.warn(
+                        "Table [{}]. {} values of column {} weren't valid JSON and were left unchanged",
+                        table.getName(), column.getInvalidJsonCount(), column.getName()
+                    );
+                }
+            }
 
         } catch (SQLException | NoSuchMethodException | SecurityException | IllegalAccessException |
                  IllegalArgumentException | InvocationTargetException | DataDefenderException ex ) {

@@ -104,6 +104,11 @@ public class LoaderFormatTest {
     }
 
     @Test
+    public void testRejectsInvalidJsonPath() {
+        assertThrows(JAXBException.class, () -> load("json-invalid-path.xml"));
+    }
+
+    @Test
     public void testRejectsUniqueConstant() {
         assertThrows(JAXBException.class, () -> load("unique-constant.xml"));
     }

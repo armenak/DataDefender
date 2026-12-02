@@ -443,6 +443,25 @@ Each ```<table>``` lists one or more operations, run in the order they appear:
 
 - ```<anonymize>``` anonymizes the ```<columns>``` under it, limited to rows matching its optional ```<where>``` and not matching its ```<exclusions>```.  A column is set by a ```<plan>``` or ```<plan-ref>```, or to a literal with ```<value>text</value>``` (converted to the column's ```type```), or to NULL with ```<value null="true"/>```.  When every column in an ```<anonymize>``` is a literal with ```skip-empty="false"``` and no column exclusions or inclusions, it runs as a single ```UPDATE``` statement, which is much faster on large tables and doesn't need a primary key.
 
+  For a column holding JSON, a ```<json>``` element in place of the plan anonymizes values inside it.  Each ```<path>``` selects values with a [JSONPath](https://github.com/json-path/JsonPath) expression, e.g. ```$.studentId```, ```$..essay``` (at any depth) or ```$.contacts[*].email``` (in each element of an array), and replaces each one with a ```<plan>```, ```<plan-ref>``` or literal ```<value>```.  The plan is passed the selected value as its current value, so ```pass-current-value``` works as it does for columns.  Paths run in order; one that matches nothing in a row is skipped.  A replacement keeps the original's JSON type where it can (digits for a number stay a number, "true"/"false" for a boolean stay a boolean), key order and untouched values are kept, and objects or arrays selected by a path are left as they are.  ```skip-empty``` (default true) leaves null and empty values alone.  Values that aren't valid JSON are left unchanged, and counted in a warning at the end of the table.  JSON values aren't truncated to fit the column, since that would make them invalid.
+
+  ```xml
+  <column name="form_data">
+    <json>
+      <path select="$.studentId">
+        <plan>
+          <function name="Core#randomStringFromPattern">
+            <argument name="pattern" value="[0-9]{8}"/>
+          </function>
+        </plan>
+      </path>
+      <path select="$..essay">
+        <plan-ref ref-id="lipsum-similar"/>
+      </path>
+    </json>
+  </column>
+  ```
+
   For a column with a unique key, set ```unique="true"``` on the ```<column>```.  Every value the column holds is loaded first, and the plan is called again whenever it returns one of those or a value already given to another row, so the key never conflicts and no row ends up with another row's real value.  Values are compared ignoring case and trailing spaces, as many databases' unique keys do.  If the plan can't produce an unused value in 100 tries, the run stops with an error, so a plan with too few possible values fails instead of looping.  ```unique``` can't be used with a literal ```<value>```.
 - ```<delete>``` deletes the rows matching its ```<where>``` and not matching its ```<exclusions>``` (rows matching an exclusion are kept).  An empty ```<delete/>``` is rejected; use ```<delete all="true"/>``` to delete every row.
 - ```<execute>``` runs the single SQL statement it contains, e.g. to disable triggers around other operations.

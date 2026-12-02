@@ -76,7 +76,7 @@
       <xs:field xpath="@id"/>
     </xs:key>
     <xs:keyref name="plan-ref" refer="plan">
-      <xs:selector xpath="./tables/table/anonymize/columns/column/plan-ref"/>
+      <xs:selector xpath="./tables/table/anonymize/columns/column/plan-ref | ./tables/table/anonymize/columns/column/json/path/plan-ref"/>
       <xs:field xpath="@ref-id"/>
     </xs:keyref>
   </xs:element>
@@ -169,6 +169,23 @@
     </xs:complexType>
   </xs:element>
 
+  <!-- paths run in order over a column's JSON value -->
+  <xs:complexType name="json">
+    <xs:sequence>
+      <xs:element name="path" type="json-path" maxOccurs="unbounded"/>
+    </xs:sequence>
+  </xs:complexType>
+  <xs:complexType name="json-path">
+    <xs:choice>
+      <xs:element name="plan" type="plan"/>
+      <xs:element name="plan-ref" type="plan-ref"/>
+      <xs:element name="value" type="literal"/>
+    </xs:choice>
+    <!-- a JSONPath expression, e.g. $.studentId or $..essay -->
+    <xs:attribute name="select" type="xs:string" use="required"/>
+    <xs:attribute name="skip-empty" type="xs:boolean" default="true"/>
+  </xs:complexType>
+
   <xs:element name="columns">
     <xs:complexType>
       <xs:sequence>
@@ -185,6 +202,7 @@
           <xs:element name="plan" type="plan"/>
           <xs:element name="plan-ref" type="plan-ref"/>
           <xs:element name="value" type="literal"/>
+          <xs:element name="json" type="json"/>
         </xs:choice>
       </xs:sequence>
       <xs:attribute name="name" type="xs:string" use="required"/>

@@ -15,6 +15,15 @@
  */
 package com.strider.datadefender.requirement;
 
+import com.fasterxml.jackson.databind.DeserializationFeature;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.jayway.jsonpath.Configuration;
+import com.jayway.jsonpath.DocumentContext;
+import com.jayway.jsonpath.InvalidJsonException;
+import com.jayway.jsonpath.JsonPath;
+import com.jayway.jsonpath.PathNotFoundException;
+import com.jayway.jsonpath.spi.json.JacksonJsonProvider;
+import com.jayway.jsonpath.spi.mapper.JacksonMappingProvider;
 import com.strider.datadefender.requirement.plan.Plan;
 import com.strider.datadefender.requirement.plan.PlanRef;
 import java.lang.reflect.InvocationTargetException;
@@ -48,7 +57,26 @@ import org.apache.commons.beanutils.ConvertUtils;
 @Log4j2
 @Data
 @XmlAccessorType(XmlAccessType.NONE)
-public class Column {
+public class Column implements PlanOwner {
+
+    private static final ObjectMapper JSON_MAPPER = new ObjectMapper()
+        .enable(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS);
+
+    // Jackson keeps key order and number formats of values the paths don't
+    // select.
+    private static final Configuration JSON_CONFIG = Configuration.builder()
+        .jsonProvider(new JacksonJsonProvider(JSON_MAPPER))
+        .mappingProvider(new JacksonMappingProvider(JSON_MAPPER))
+        .build();
+
+    /**
+     * Carries a plan's checked exception out of a json-path map function.
+     */
+    private static class PlanFailure extends RuntimeException {
+        PlanFailure(final Exception cause) {
+            super(cause);
+        }
+    }
 
     @XmlAttribute
     private String name;
@@ -84,6 +112,15 @@ public class Column {
     @XmlElement(name = "value")
     private Literal value;
 
+    @XmlElementWrapper(name = "json")
+    @XmlElement(name = "path")
+    private List<JsonPathPlan> jsonPaths;
+
+    /**
+     * Values that weren't valid JSON and were left unchanged.
+     */
+    private int invalidJsonCount;
+
     public Column() {
     }
 
@@ -96,6 +133,9 @@ public class Column {
             throw new RequirementException(
                 "Column " + name + " can't be unique=\"true\" with a <value>, every row would get the same value"
             );
+        }
+        if (unique && isJson()) {
+            throw new RequirementException("Column " + name + " can't be unique=\"true\" with <json>");
         }
         final List<Include> v2Inclusions = Exclude.moveV2Inclusions(exclusions);
         if (v2Inclusions != null) {
@@ -143,6 +183,16 @@ public class Column {
     }
 
     /**
+     * Returns true if the column holds JSON with &lt;json&gt; paths to
+     * anonymize, rather than being replaced as a whole.
+     *
+     * @return
+     */
+    public boolean isJson() {
+        return CollectionUtils.isNotEmpty(jsonPaths);
+    }
+
+    /**
      * Returns the column's literal value converted to its type, or null.
      *
      * @return
@@ -175,7 +225,60 @@ public class Column {
         if (isConstant()) {
             return getConstantValue();
         }
+        if (isJson()) {
+            return getNewJsonValue(rs.getString(name));
+        }
         return invokeFunctionChain(rs);
+    }
+
+    /**
+     * Applies the column's JSON paths in order to the passed JSON.  A value
+     * that isn't valid JSON is returned unchanged and counted.
+     *
+     * @param json
+     * @return
+     */
+    public String getNewJsonValue(final String json)
+        throws SQLException,
+        IllegalAccessException,
+        InvocationTargetException,
+        InstantiationException {
+
+        if (json == null) {
+            return null;
+        }
+        final DocumentContext doc;
+        try {
+            doc = JsonPath.using(JSON_CONFIG).parse(json);
+        } catch (InvalidJsonException ex) {
+            ++invalidJsonCount;
+            log.debug("Column {} has a value that isn't valid JSON, leaving it unchanged", name);
+            return json;
+        }
+        for (final JsonPathPlan path : jsonPaths) {
+            try {
+                doc.map(path.getCompiledPath(), (current, conf) -> {
+                    try {
+                        return path.getNewValue(current);
+                    } catch (SQLException | ReflectiveOperationException ex) {
+                        throw new PlanFailure(ex);
+                    }
+                });
+            } catch (PathNotFoundException ex) {
+                log.debug("JSON path {} not found in column {}", path.getSelect(), name);
+            } catch (PlanFailure ex) {
+                final Throwable cause = ex.getCause();
+                if (cause instanceof SQLException) {
+                    throw (SQLException) cause;
+                } else if (cause instanceof IllegalAccessException) {
+                    throw (IllegalAccessException) cause;
+                } else if (cause instanceof InvocationTargetException) {
+                    throw (InvocationTargetException) cause;
+                }
+                throw (InstantiationException) cause;
+            }
+        }
+        return doc.jsonString();
     }
 
     /**
