@@ -24,9 +24,7 @@ import com.strider.datadefender.specialcase.SpecialCase;
 
 import java.text.DecimalFormat;
 import java.io.File;
-import java.io.FileInputStream;
 import java.io.IOException;
-import java.io.InputStream;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
@@ -46,6 +44,7 @@ import org.apache.commons.io.FilenameUtils;
 import org.apache.commons.lang3.StringUtils;
 
 import org.apache.tika.exception.TikaException;
+import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.parser.AutoDetectParser;
 import org.apache.tika.sax.BodyContentHandler;
@@ -132,7 +131,7 @@ public class FileDiscoverer extends Discoverer {
                             metadata = new Metadata();
 
                             String handlerString = "";
-                            try (final InputStream stream = new FileInputStream(fich.getCanonicalPath())) {
+                            try (final TikaInputStream stream = TikaInputStream.get(fich.toPath())) {
                                 
                                 log.debug("Loading data into the stream");
                                 if (stream != null) {
@@ -242,8 +241,7 @@ public class FileDiscoverer extends Discoverer {
                 metadata = new Metadata();
 
                 String handlerString = "";
-                try {
-                    final InputStream stream = new FileInputStream(fich.getCanonicalPath());
+                try (final TikaInputStream stream = TikaInputStream.get(fich.toPath())) {
                     log.debug("Loading data into the stream");
                     if (stream != null) {
                         parser.parse(stream, handler, metadata);

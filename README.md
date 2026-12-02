@@ -50,7 +50,7 @@ Features
 Prerequisites
 ----------------
 1. JDK 21+
-2. Maven 3+
+2. Maven 3.6.3+
 
 Build from source
 -----------------
