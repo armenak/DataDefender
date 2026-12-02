@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <anonymizer xmlns="https://armenak.github.io/DataDefender/anonymizer">
 
-  <anonymizer-version>2.0</anonymizer-version>
+  <anonymizer-version>3.0</anonymizer-version>
   <project>Sample Project</project>
   <project-version>1.0</project-version>
 
@@ -59,93 +59,110 @@
   </column-plans>
 
   <!--
-    Specify tables/columns to anonymize.  Note that a table can be specified
-    more than once, each with different parameters (for instance one or more
-    could have a <where></where> clause or different exclusions, etc...
+    Specify what to do with each table.  The <delete> and <anonymize>
+    operations under a table run in the order they're listed, and each has
+    its own <where> clause and exclusions.  Tables are processed in the order
+    they're listed, so delete from tables with foreign keys to another table
+    before deleting from that table.
   -->
   <tables>
     <table name="employees" primary-key="id">
-      <columns>
-        <column name="first_name" skip-empty="false">
-          <plan>
-            <function name="Bio#randomFirstName" />
-          </plan>
-        </column>
-        <column name="middle_name">
-          <plan>
-            <function name="Bio#randomFirstName" />
-          </plan>
-        </column>
-        <column name="preferred_name">
-          <plan>
-            <function name="Bio#randomFirstName" />
-          </plan>
-        </column>
-        <column name="last_name">
-          <plan>
-            <function name="Bio#randomLastName" />
-          </plan>
-        </column>
-        <column name="gender">
-          <plan>
-            <function name="Core#randomStringFromPattern">
-              <argument name="pattern" value="M|F|Z|N|O"/>
-            </function>
-          </plan>
-        </column>
-        <column name="birth_date">
-          <plan>
-            <function name="Core#randomDate">
-              <argument name="start" type="String" value="1970-01-01"/>
-              <argument name="end" type="String" value="2005-01-01"/>
-              <argument name="format" type="String" value="yyyy-MM-dd"/>
-            </function>
-          </plan>
-        </column>
-        <column name="employee_number">
-          <plan-ref ref-id="employee-number"/>
-        </column>
-        <column name="address">
-          <plan-ref ref-id="address"/>
-        </column>
-        <column name="email">
-          <!-- excludes only this column if it's value matches -->
-          <exclusions>
-            <exclude equals="zbateson@example.com"/>
-          </exclusions>
-          <plan>
-            <function name="Bio#randomEmail">
-              <argument name="domainName" value="unreal.mydomain.com"/>
-            </function>
-          </plan>
-        </column>
-        <column name="hr-notes">
-          <plan-ref ref-id="lipsum-similar"/>
-        </column>
-      </columns>
+      <anonymize>
+        <columns>
+          <column name="first_name" skip-empty="false">
+            <plan>
+              <function name="Bio#randomFirstName" />
+            </plan>
+          </column>
+          <column name="middle_name">
+            <plan>
+              <function name="Bio#randomFirstName" />
+            </plan>
+          </column>
+          <column name="preferred_name">
+            <plan>
+              <function name="Bio#randomFirstName" />
+            </plan>
+          </column>
+          <column name="last_name">
+            <plan>
+              <function name="Bio#randomLastName" />
+            </plan>
+          </column>
+          <column name="gender">
+            <plan>
+              <function name="Core#randomStringFromPattern">
+                <argument name="pattern" value="M|F|Z|N|O"/>
+              </function>
+            </plan>
+          </column>
+          <column name="birth_date">
+            <plan>
+              <function name="Core#randomDate">
+                <argument name="start" type="String" value="1970-01-01"/>
+                <argument name="end" type="String" value="2005-01-01"/>
+                <argument name="format" type="String" value="yyyy-MM-dd"/>
+              </function>
+            </plan>
+          </column>
+          <column name="employee_number">
+            <plan-ref ref-id="employee-number"/>
+          </column>
+          <column name="address">
+            <plan-ref ref-id="address"/>
+          </column>
+          <column name="email">
+            <!-- excludes only this column if it's value matches -->
+            <exclusions>
+              <exclude equals="zbateson@example.com"/>
+            </exclusions>
+            <plan>
+              <function name="Bio#randomEmail">
+                <argument name="domainName" value="unreal.mydomain.com"/>
+              </function>
+            </plan>
+          </column>
+          <column name="hr-notes">
+            <plan-ref ref-id="lipsum-similar"/>
+          </column>
+        </columns>
+      </anonymize>
+    </table>
+    <!-- deleting every row requires all="true" -->
+    <table name="user_sessions">
+      <delete all="true"/>
     </table>
     <table name="users" primary-key="id">
-      <!-- excludes the entire row if an 'exclude' matches. For the row
-         with a username equal to zbateson, neither username nor password
-         will be changed -->
-      <exclusions>
-        <exclude name="username" in="zbateson,armenak"/>
-        <exclude name="email" equals="another@example.com"/>
-      </exclusions>
-      <columns>
-        <column name="username">
-          <plan>
-            <function name="Bio#randomUser" />
-          </plan>
-        </column>
-        <column name="password">
-          <plan>
-            <function name="String#valueOf">
-              <argument value="ae2b1fca515949e5d54fb22b8ed95575"/>
-            </function>
-          </plan>
-        </column>
-      </columns>
+      <!-- exclusions under a delete keep the rows they match -->
+      <delete>
+        <where>last_login &lt; '2020-01-01'</where>
+        <exclusions>
+          <exclude name="username" in="zbateson,armenak"/>
+        </exclusions>
+      </delete>
+      <anonymize>
+        <!-- excludes the entire row if an 'exclude' matches. For the row
+           with a username equal to zbateson, neither username nor password
+           will be changed -->
+        <exclusions>
+          <exclude name="username" in="zbateson,armenak"/>
+          <exclude name="email" equals="another@example.com"/>
+        </exclusions>
+        <columns>
+          <column name="username">
+            <plan>
+              <function name="Bio#randomUser" />
+            </plan>
+          </column>
+          <column name="password">
+            <plan>
+              <function name="String#valueOf">
+                <argument value="ae2b1fca515949e5d54fb22b8ed95575"/>
+              </function>
+            </plan>
+          </column>
+        </columns>
+      </anonymize>
     </table>
     <table name="forms-fields">
       <!-- updates happen using the specified primary key(s) in the generated where clause of the update query -->
@@ -153,34 +170,33 @@
         <key>formname</key>
         <key>fieldname</key>
       </primary-key>
-      <where>fieldname = 'email-recipients' OR fieldname = 'email-cc-recipients'</where>
-      <columns>
-        <column name="fieldvalue">
-          <plan>
-            <function name="Bio#randomEmail">
-              <argument name="domainName" value="unreal.ubc.ca"/>
-            </function>
-          </plan>
-        </column>
-      </columns>
-    </table>
-    <table name="forms-fields">
-      <primary-key>
-        <key>formname</key>
-        <key>fieldname</key>
-      </primary-key>
-      <where>fieldname = 'comments'</where>
-      <!-- you can still have exclusions separately from the where clause -->
-      <exclusions>
-        <exclude name="formname" equals="specialform"/>
-        <exclude name="formname" in="otherspecialform,thirdspecialform"/>
-        <exclude name="formname" in="fourth|fifth" in-separator="|" />
-      </exclusions>
-      <columns>
-        <column name="fieldvalue">
-          <plan-ref ref-id="lipsum-similar"/>
-        </column>
-      </columns>
+      <anonymize>
+        <where>fieldname = 'email-recipients' OR fieldname = 'email-cc-recipients'</where>
+        <columns>
+          <column name="fieldvalue">
+            <plan>
+              <function name="Bio#randomEmail">
+                <argument name="domainName" value="unreal.ubc.ca"/>
+              </function>
+            </plan>
+          </column>
+        </columns>
+      </anonymize>
+      <!-- a table can have more than one anonymize, each with its own where -->
+      <anonymize>
+        <where>fieldname = 'comments'</where>
+        <!-- you can still have exclusions separately from the where clause -->
+        <exclusions>
+          <exclude name="formname" equals="specialform"/>
+          <exclude name="formname" in="otherspecialform,thirdspecialform"/>
+          <exclude name="formname" in="fourth|fifth" in-separator="|" />
+        </exclusions>
+        <columns>
+          <column name="fieldvalue">
+            <plan-ref ref-id="lipsum-similar"/>
+          </column>
+        </columns>
+      </anonymize>
     </table>
   </tables>
 </anonymizer>
