@@ -8,6 +8,25 @@
 
   <xs:include schemaLocation="requirement-common.xsd"/>
 
+  <!-- names passed with the anonymize command's enable and disable options -->
+  <xs:simpleType name="switch-names">
+    <xs:restriction>
+      <xs:simpleType>
+        <xs:list itemType="xs:NCName"/>
+      </xs:simpleType>
+      <xs:minLength value="1"/>
+    </xs:restriction>
+  </xs:simpleType>
+  <!--
+    enabled is "true" (the default), "false", or names any one of which must
+    be passed to the enable option; mixing true or false with names is
+    rejected in Switchable#validateSwitches
+  -->
+  <xs:attributeGroup name="switches">
+    <xs:attribute name="enabled" type="switch-names"/>
+    <xs:attribute name="disabled" type="switch-names"/>
+  </xs:attributeGroup>
+
   <!-- an <exclude> or <include> matches if any one of its conditions does -->
   <xs:complexType name="match">
     <xs:attribute name="equals" type="xs:string"/>
@@ -88,6 +107,7 @@
       <xs:element name="inclusions" type="table-inclusions" minOccurs="0"/>
       <xs:element ref="columns"/>
     </xs:sequence>
+    <xs:attributeGroup ref="switches"/>
   </xs:complexType>
   <!-- all="true" excluding the other conditions is checked in Delete#validate -->
   <xs:complexType name="delete">
@@ -97,6 +117,7 @@
       <xs:element name="inclusions" type="table-inclusions" minOccurs="0"/>
     </xs:sequence>
     <xs:attribute name="all" type="xs:boolean" default="false"/>
+    <xs:attributeGroup ref="switches"/>
   </xs:complexType>
   <xs:complexType name="insert">
     <xs:sequence>
@@ -113,6 +134,7 @@
         </xs:restriction>
       </xs:simpleType>
     </xs:attribute>
+    <xs:attributeGroup ref="switches"/>
   </xs:complexType>
   <xs:complexType name="insert-row">
     <xs:sequence>
@@ -136,9 +158,13 @@
   </xs:complexType>
 
   <!-- a single SQL statement; a blank one is rejected in Execute#validate -->
-  <xs:simpleType name="execute">
-    <xs:restriction base="xs:string"/>
-  </xs:simpleType>
+  <xs:complexType name="execute">
+    <xs:simpleContent>
+      <xs:extension base="xs:string">
+        <xs:attributeGroup ref="switches"/>
+      </xs:extension>
+    </xs:simpleContent>
+  </xs:complexType>
 
   <!-- tables and statements run in the order they're listed -->
   <xs:element name="tables">
@@ -159,13 +185,16 @@
           <xs:element name="anonymize" type="anonymize"/>
           <xs:element name="insert" type="insert"/>
           <xs:element name="truncate">
-            <xs:complexType/>
+            <xs:complexType>
+              <xs:attributeGroup ref="switches"/>
+            </xs:complexType>
           </xs:element>
           <xs:element name="execute" type="execute"/>
         </xs:choice>
       </xs:sequence>
       <xs:attribute name="name" type="xs:string" use="required"/>
       <xs:attribute name="primary-key" type="xs:string"/>
+      <xs:attributeGroup ref="switches"/>
     </xs:complexType>
   </xs:element>
 
@@ -210,6 +239,7 @@
       <xs:attribute name="skip-empty" type="xs:boolean" default="true"/>
       <!-- unique with a <value> is rejected in Column#afterUnmarshal -->
       <xs:attribute name="unique" type="xs:boolean" default="false"/>
+      <xs:attributeGroup ref="switches"/>
     </xs:complexType>
   </xs:element>
 

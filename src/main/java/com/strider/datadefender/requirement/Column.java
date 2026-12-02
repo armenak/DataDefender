@@ -44,6 +44,7 @@ import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.ClassUtils;
 
 import lombok.Data;
+import lombok.EqualsAndHashCode;
 import lombok.extern.log4j.Log4j2;
 
 import static java.util.Collections.unmodifiableList;
@@ -56,8 +57,9 @@ import org.apache.commons.beanutils.ConvertUtils;
  */
 @Log4j2
 @Data
+@EqualsAndHashCode(callSuper = true)
 @XmlAccessorType(XmlAccessType.NONE)
-public class Column implements PlanOwner {
+public class Column extends Switchable implements PlanOwner {
 
     private static final ObjectMapper JSON_MAPPER = new ObjectMapper()
         .enable(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS);
@@ -128,7 +130,9 @@ public class Column implements PlanOwner {
         this.name = name;
     }
 
+    @Override
     public void afterUnmarshal(final Unmarshaller unmarshaller, final Object parent) throws RequirementException {
+        super.afterUnmarshal(unmarshaller, parent);
         if (unique && isConstant()) {
             throw new RequirementException(
                 "Column " + name + " can't be unique=\"true\" with a <value>, every row would get the same value"

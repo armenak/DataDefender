@@ -28,6 +28,7 @@ import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
 
 import lombok.Data;
+import lombok.EqualsAndHashCode;
 
 /**
  * JAXB class for a table's &lt;delete&gt; elements, each removing the rows
@@ -41,7 +42,8 @@ import lombok.Data;
  */
 @XmlAccessorType(XmlAccessType.NONE)
 @Data
-public class Delete implements TableOperation {
+@EqualsAndHashCode(callSuper = true)
+public class Delete extends Switchable implements TableOperation {
 
     @XmlAttribute
     private boolean all;
@@ -76,7 +78,9 @@ public class Delete implements TableOperation {
         }
     }
 
-    public void afterUnmarshal(Unmarshaller unmarshaller, Object parent) throws RequirementException {
+    @Override
+    public void afterUnmarshal(final Unmarshaller unmarshaller, final Object parent) throws RequirementException {
+        super.afterUnmarshal(unmarshaller, parent);
         validate();
     }
 }

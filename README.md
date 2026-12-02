@@ -404,12 +404,18 @@ Usage: datadefender anonymize ([-u=<username>] [-p[=<password>]]
                               [--exclude-table-pattern-metadata=<excludeTablePatterns>]...
                               [--vendor=<vendor>] [--url=<url>])
                               [-hvV] [--debug] [-b=<batchSize>]
-                              -r=<requirementFile> [tables...]
+                              -r=<requirementFile>
+                              [--disable=<name>[,<name>...]]...
+                              [--enable=<name>[,<name>...]]... [tables...]
 Run anonymization utility
       [tables...]         Limit anonymization to specified tables
   -b, --batch-size=<batchSize>
                           Number of update queries to batch together
       --debug             Enable debug logging in log file
+      --disable=<name>[,<name>...]
+                          Skip elements whose disabled attribute lists the name
+      --enable=<name>[,<name>...]
+                          Run elements whose enabled attribute lists the name
   -h, --help              Show this help message and exit.
   -r, --requirement-file=<requirementFile>
                           Requirement XML file
@@ -482,6 +488,30 @@ Each ```<anonymize>``` and ```<delete>``` has its own ```<where>```, ```<exclusi
   </table>
   <execute>SET FOREIGN_KEY_CHECKS = 1</execute>
 </tables>
+```
+
+A ```<table>```, ```<anonymize>```, ```<delete>```, ```<insert>```, ```<truncate/>```, ```<execute>``` or ```<column>``` can be switched on or off with an ```enabled``` or ```disabled``` attribute:
+
+- ```enabled="false"``` switches it off without having to comment it out.
+- ```enabled="student-id"``` switches it off unless ```--enable student-id``` is passed.  Several space-separated names (```enabled="student-id all-ids"```) switch it on if any one of them is passed.
+- ```disabled="keep-emails"``` runs it unless ```--disable keep-emails``` is passed, again with any number of space-separated names.
+
+With both attributes, the element runs only if both allow it.  ```--enable``` and ```--disable``` can be repeated or take comma-separated names (```--enable student-id,test-accounts```), and a name that no element in the file uses is rejected, so a misspelled name doesn't silently skip anything.  An ```<anonymize>``` whose columns are all switched off is skipped.
+
+```xml
+<table name="users" primary-key="id">
+  <anonymize>
+    <columns>
+      <column name="student_id" enabled="student-id">...</column>
+      <column name="email" disabled="keep-emails">...</column>
+    </columns>
+  </anonymize>
+  <insert enabled="test-accounts" match="username" if-exists="update">...</insert>
+</table>
+```
+
+```
+datadefender anonymize -r requirement.xml --enable student-id,test-accounts --disable keep-emails
 ```
 
 Exclusions and inclusions can also be set on a single ```<column>```, where they decide whether that column's value is anonymized, and ```name``` is optional (defaulting to the column).  A row or value matching any ```<exclude>``` is skipped.  If there are any ```<include>``` elements, it must also match at least one of them.  Each element matches if any one of its attributes does:

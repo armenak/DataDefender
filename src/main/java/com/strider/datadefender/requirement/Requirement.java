@@ -20,8 +20,12 @@ import com.strider.datadefender.requirement.plan.GlobalPlan;
 import com.strider.datadefender.requirement.registry.ClassAndFunctionRegistry;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
+import java.util.Set;
+import java.util.TreeSet;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import jakarta.xml.bind.Unmarshaller;
 
 import jakarta.xml.bind.annotation.XmlAccessType;
@@ -126,6 +130,97 @@ public class Requirement {
 
     public void setTables(final List<Table> tables) {
         steps = new ArrayList<>(tables);
+    }
+
+    private Stream<Switchable> getSwitchables() {
+        final Stream<Object> operations = getTables().stream()
+            .flatMap((table) -> table.getOperations().stream());
+        final Stream<Object> columns = getTables().stream()
+            .flatMap((table) -> table.getOperations(Anonymize.class).stream())
+            .flatMap((anonymize) -> CollectionUtils.emptyIfNull(anonymize.getColumns()).stream());
+        return Stream.concat(Stream.concat(steps.stream(), operations), columns)
+            .filter(Switchable.class::isInstance)
+            .map(Switchable.class::cast);
+    }
+
+    private static void checkNames(
+        final String option,
+        final String attribute,
+        final Collection<String> passed,
+        final Set<String> used
+    ) throws RequirementException {
+        final List<String> unknown = passed.stream()
+            .filter((name) -> !used.contains(name))
+            .collect(Collectors.toList());
+        if (!unknown.isEmpty()) {
+            throw new RequirementException(
+                option + " " + String.join(", ", unknown) + " doesn't match a name in any " + attribute
+                + " attribute of the requirement file ("
+                + (used.isEmpty() ? "none are used" : "names used: " + String.join(", ", used)) + ")"
+            );
+        }
+    }
+
+    private static boolean isActive(
+        final Object element,
+        final Collection<String> enableNames,
+        final Collection<String> disableNames
+    ) {
+        return !(element instanceof Switchable switchable) || switchable.isActive(enableNames, disableNames);
+    }
+
+    /**
+     * Removes the steps, table operations and columns that aren't active with
+     * the passed --enable and --disable names, and any &lt;anonymize&gt; left
+     * without columns.
+     *
+     * A passed name no element uses is rejected, so a misspelled one doesn't
+     * silently skip what it was meant to run.
+     *
+     * @param enableNames
+     * @param disableNames
+     * @throws RequirementException
+     */
+    public void applySwitches(
+        final Collection<String> enableNames,
+        final Collection<String> disableNames
+    ) throws RequirementException {
+
+        checkNames(
+            "--enable",
+            "enabled",
+            enableNames,
+            getSwitchables().flatMap((s) -> s.getEnableNames().stream()).collect(Collectors.toCollection(TreeSet::new))
+        );
+        checkNames(
+            "--disable",
+            "disabled",
+            disableNames,
+            getSwitchables().flatMap((s) -> s.getDisableNames().stream()).collect(Collectors.toCollection(TreeSet::new))
+        );
+
+        steps = steps.stream()
+            .filter((step) -> isActive(step, enableNames, disableNames))
+            .collect(Collectors.toCollection(ArrayList::new));
+        for (final Table table : getTables()) {
+            final List<TableOperation> operations = new ArrayList<>();
+            for (final TableOperation operation : table.getOperations()) {
+                if (!isActive(operation, enableNames, disableNames)) {
+                    continue;
+                }
+                if (operation instanceof Anonymize anonymize && anonymize.getColumns() != null) {
+                    final List<Column> columns = anonymize.getColumns().stream()
+                        .filter((column) -> isActive(column, enableNames, disableNames))
+                        .collect(Collectors.toCollection(ArrayList::new));
+                    if (columns.isEmpty() && !anonymize.getColumns().isEmpty()) {
+                        continue;
+                    }
+                    anonymize.setColumns(columns);
+                }
+                operations.add(operation);
+            }
+            table.setOperations(operations);
+        }
     }
 
     /**

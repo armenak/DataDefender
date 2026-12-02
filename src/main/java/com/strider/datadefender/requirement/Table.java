@@ -29,6 +29,7 @@ import jakarta.xml.bind.annotation.XmlElements;
 
 import lombok.AccessLevel;
 import lombok.Data;
+import lombok.EqualsAndHashCode;
 import lombok.Getter;
 import lombok.Setter;
 import org.apache.commons.collections4.CollectionUtils;
@@ -40,7 +41,8 @@ import org.apache.commons.collections4.CollectionUtils;
  */
 @XmlAccessorType(XmlAccessType.NONE)
 @Data
-public class Table implements RequirementStep {
+@EqualsAndHashCode(callSuper = true)
+public class Table extends Switchable implements RequirementStep {
 
     @XmlAttribute
     private String name;
@@ -110,7 +112,9 @@ public class Table implements RequirementStep {
             .collect(Collectors.toList());
     }
 
-    public void afterUnmarshal(final Unmarshaller unmarshaller, final Object parent) {
+    @Override
+    public void afterUnmarshal(final Unmarshaller unmarshaller, final Object parent) throws RequirementException {
+        super.afterUnmarshal(unmarshaller, parent);
         if (v2Columns != null) {
             final List<Include> v2Inclusions = Exclude.moveV2Inclusions(v2Exclusions);
             operations.add(new Anonymize(v2Where, v2Exclusions, v2Inclusions, v2Columns));

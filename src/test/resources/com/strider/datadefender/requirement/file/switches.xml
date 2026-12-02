@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<anonymizer xmlns="https://armenak.github.io/DataDefender/anonymizer">
+  <anonymizer-version>3.0</anonymizer-version>
+  <project>Switches Test</project>
+  <project-version>1.0</project-version>
+  <autoresolve-classes>
+    <package name="java.lang"/>
+  </autoresolve-classes>
+  <tables>
+    <execute enabled="reset">DELETE FROM audit_log</execute>
+    <execute>SELECT 1</execute>
+    <table name="users" primary-key="id">
+      <delete enabled="false">
+        <where>id &gt; 100</where>
+      </delete>
+      <truncate enabled="reset"/>
+      <anonymize>
+        <columns>
+          <column name="username">
+            <value>user</value>
+          </column>
+          <column name="student_id" enabled="student-id all-ids">
+            <value>0</value>
+          </column>
+          <column name="email" disabled="keep-emails">
+            <value>user@example.com</value>
+          </column>
+        </columns>
+      </anonymize>
+      <anonymize enabled="student-id">
+        <columns>
+          <column name="notes" enabled="true">
+            <value>notes</value>
+          </column>
+        </columns>
+      </anonymize>
+      <anonymize>
+        <columns>
+          <column name="phone" disabled="keep-emails">
+            <value>555-0100</value>
+          </column>
+        </columns>
+      </anonymize>
+      <insert enabled="test-accounts">
+        <row>
+          <value column="username">test</value>
+        </row>
+      </insert>
+      <execute disabled="no-cleanup">DELETE FROM users_tmp</execute>
+    </table>
+    <table name="submissions" enabled="student-id" primary-key="id">
+      <truncate/>
+    </table>
+  </tables>
+</anonymizer>

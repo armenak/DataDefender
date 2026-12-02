@@ -23,6 +23,7 @@ import jakarta.xml.bind.annotation.XmlElement;
 import jakarta.xml.bind.annotation.XmlElementWrapper;
 
 import lombok.Data;
+import lombok.EqualsAndHashCode;
 import lombok.NoArgsConstructor;
 
 /**
@@ -33,8 +34,9 @@ import lombok.NoArgsConstructor;
  */
 @XmlAccessorType(XmlAccessType.NONE)
 @Data
+@EqualsAndHashCode(callSuper = true)
 @NoArgsConstructor
-public class Anonymize implements TableOperation {
+public class Anonymize extends Switchable implements TableOperation {
 
     @XmlElement
     private String where;

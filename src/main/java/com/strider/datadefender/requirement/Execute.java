@@ -23,6 +23,7 @@ import jakarta.xml.bind.annotation.XmlValue;
 import org.apache.commons.lang3.StringUtils;
 
 import lombok.Data;
+import lombok.EqualsAndHashCode;
 import lombok.NoArgsConstructor;
 
 /**
@@ -36,8 +37,9 @@ import lombok.NoArgsConstructor;
  */
 @XmlAccessorType(XmlAccessType.NONE)
 @Data
+@EqualsAndHashCode(callSuper = true)
 @NoArgsConstructor
-public class Execute implements RequirementStep, TableOperation {
+public class Execute extends Switchable implements RequirementStep, TableOperation {
 
     @XmlValue
     private String sql;
@@ -52,7 +54,9 @@ public class Execute implements RequirementStep, TableOperation {
         }
     }
 
+    @Override
     public void afterUnmarshal(final Unmarshaller unmarshaller, final Object parent) throws RequirementException {
+        super.afterUnmarshal(unmarshaller, parent);
         validate();
     }
 }

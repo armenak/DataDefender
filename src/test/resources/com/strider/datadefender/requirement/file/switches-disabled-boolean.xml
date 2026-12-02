@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<anonymizer xmlns="https://armenak.github.io/DataDefender/anonymizer">
+  <anonymizer-version>3.0</anonymizer-version>
+  <project>Switches Test</project>
+  <project-version>1.0</project-version>
+  <tables>
+    <table name="users">
+      <truncate disabled="true"/>
+    </table>
+  </tables>
+</anonymizer>

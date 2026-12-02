@@ -29,5 +29,5 @@ import jakarta.xml.bind.annotation.XmlAccessorType;
  * @author Zaahid Bateson
  */
 @XmlAccessorType(XmlAccessType.NONE)
-public class Truncate implements TableOperation {
+public class Truncate extends Switchable implements TableOperation {
 }

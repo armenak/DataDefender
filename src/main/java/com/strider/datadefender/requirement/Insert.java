@@ -49,8 +49,9 @@ import lombok.NoArgsConstructor;
  */
 @XmlAccessorType(XmlAccessType.NONE)
 @Data
+@EqualsAndHashCode(callSuper = true)
 @NoArgsConstructor
-public class Insert implements TableOperation {
+public class Insert extends Switchable implements TableOperation {
 
     @XmlEnum
     public enum IfExists {
@@ -186,7 +187,9 @@ public class Insert implements TableOperation {
         }
     }
 
+    @Override
     public void afterUnmarshal(final Unmarshaller unmarshaller, final Object parent) throws RequirementException {
+        super.afterUnmarshal(unmarshaller, parent);
         if (parent instanceof Table) {
             validate((Table) parent);
         }
