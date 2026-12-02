@@ -439,10 +439,23 @@ Each ```<table>``` lists one or more operations, run in the order they appear:
 
 - ```<anonymize>``` anonymizes the ```<columns>``` under it, limited to rows matching its optional ```<where>``` and not matching its ```<exclusions>```.  A column is set by a ```<plan>``` or ```<plan-ref>```, or to a literal with ```<value>text</value>``` (converted to the column's ```type```), or to NULL with ```<value null="true"/>```.  When every column in an ```<anonymize>``` is a literal with ```skip-empty="false"``` and no column exclusions or inclusions, it runs as a single ```UPDATE``` statement, which is much faster on large tables and doesn't need a primary key.
 - ```<delete>``` deletes the rows matching its ```<where>``` and not matching its ```<exclusions>``` (rows matching an exclusion are kept).  An empty ```<delete/>``` is rejected; use ```<delete all="true"/>``` to delete every row.
+- ```<execute>``` runs the single SQL statement it contains, e.g. to disable triggers around other operations.
 - ```<truncate/>``` removes every row with ```TRUNCATE TABLE```, which is much faster than ```<delete all="true"/>``` on large tables.  Most databases refuse to truncate a table referenced by a foreign key, and some (e.g. MySQL and Oracle) commit a truncate immediately, so it can't be rolled back; use ```<delete all="true"/>``` in those cases.
 - ```<insert>``` inserts the ```<row>``` elements under it, in order and in one transaction that's rolled back if a row fails.  Each ```<value column="name">``` holds a literal value, converted by the JDBC driver to the column's type; ```<value column="name" null="true"/>``` inserts NULL, and columns left out of a row get their default.  Put an ```<insert>``` after any ```<anonymize>``` to keep its rows from being anonymized, and after a ```<delete>``` of the same rows to make re-running the file safe.
 
 Each ```<anonymize>``` and ```<delete>``` has its own ```<where>```, ```<exclusions>``` and ```<inclusions>```.  Tables are processed in the order listed, so put tables referencing another by foreign key first when deleting.
+
+```<execute>``` can also be placed directly under ```<tables>```, between ```<table>``` entries, for setup and teardown statements.  These always run, even when the tables to anonymize are limited on the command line, while an ```<execute>``` under a ```<table>``` is skipped along with its table.  Statements run on the same connection as the other operations, so session settings carry over:
+
+```xml
+<tables>
+  <execute>SET FOREIGN_KEY_CHECKS = 0</execute>
+  <table name="users">
+    ...
+  </table>
+  <execute>SET FOREIGN_KEY_CHECKS = 1</execute>
+</tables>
+```
 
 Exclusions and inclusions can also be set on a single ```<column>```, where they decide whether that column's value is anonymized, and ```name``` is optional (defaulting to the column).  A row or value matching any ```<exclude>``` is skipped.  If there are any ```<include>``` elements, it must also match at least one of them.  Each element matches if any one of its attributes does:
 

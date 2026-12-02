@@ -25,10 +25,12 @@ import com.strider.datadefender.requirement.Anonymize;
 import com.strider.datadefender.requirement.Column;
 import com.strider.datadefender.requirement.Delete;
 import com.strider.datadefender.requirement.Exclude;
+import com.strider.datadefender.requirement.Execute;
 import com.strider.datadefender.requirement.Include;
 import com.strider.datadefender.requirement.Insert;
 import com.strider.datadefender.requirement.Match;
 import com.strider.datadefender.requirement.Requirement;
+import com.strider.datadefender.requirement.RequirementStep;
 import com.strider.datadefender.requirement.Table;
 import com.strider.datadefender.requirement.TableOperation;
 import com.strider.datadefender.requirement.Truncate;
@@ -711,29 +713,68 @@ public class DatabaseAnonymizer implements IAnonymizer {
         log.info("");
     }
 
+    /**
+     * Runs the passed SQL statement on the update connection and commits.
+     *
+     * @param execute
+     * @throws DatabaseException
+     */
+    private void executeStatement(final Execute execute) throws DatabaseException {
+        log.info("Executing: {}", execute.getSql());
+        final Connection updateCon = dbFactory.getUpdateConnection();
+        try (Statement stmt = updateCon.createStatement()) {
+            stmt.execute(execute.getSql());
+            updateCon.commit();
+        } catch (SQLException ex) {
+            log.error(ex.toString());
+            throw new DatabaseException("Exception executing statement: " + execute.getSql(), ex);
+        }
+    }
+
+    /**
+     * Runs the passed table's operations in order.
+     *
+     * @param table
+     * @throws DataDefenderException
+     * @throws InstantiationException
+     */
+    private void runTable(final Table table) throws DataDefenderException, InstantiationException {
+        for (final TableOperation operation : table.getOperations()) {
+            if (operation instanceof Delete) {
+                deleteRows(table, (Delete) operation);
+            } else if (operation instanceof Anonymize) {
+                final Anonymize anonymize = (Anonymize) operation;
+                if (isSetBased(anonymize)) {
+                    updateConstants(table, anonymize);
+                } else {
+                    anonymizeTable(table, anonymize);
+                }
+            } else if (operation instanceof Insert) {
+                insertRows(table, (Insert) operation);
+            } else if (operation instanceof Truncate) {
+                truncateTable(table);
+            } else if (operation instanceof Execute) {
+                executeStatement((Execute) operation);
+            } else {
+                throw new IllegalStateException(
+                    "Unsupported table operation: " + operation.getClass().getName()
+                );
+            }
+        }
+    }
+
     @Override
     public void anonymize() throws DataDefenderException, InstantiationException {
         log.info("Anonymizing data for project: {} version: {}", requirement.getProject(), requirement.getVersion());
-        for (final Table reqTable : requirement.getFilteredTables(tables)) {
-            for (final TableOperation operation : reqTable.getOperations()) {
-                if (operation instanceof Delete) {
-                    deleteRows(reqTable, (Delete) operation);
-                } else if (operation instanceof Anonymize) {
-                    final Anonymize anonymize = (Anonymize) operation;
-                    if (isSetBased(anonymize)) {
-                        updateConstants(reqTable, anonymize);
-                    } else {
-                        anonymizeTable(reqTable, anonymize);
-                    }
-                } else if (operation instanceof Insert) {
-                    insertRows(reqTable, (Insert) operation);
-                } else if (operation instanceof Truncate) {
-                    truncateTable(reqTable);
-                } else {
-                    throw new IllegalStateException(
-                        "Unsupported table operation: " + operation.getClass().getName()
-                    );
-                }
+        for (final RequirementStep step : requirement.getFilteredSteps(tables)) {
+            if (step instanceof Execute) {
+                executeStatement((Execute) step);
+            } else if (step instanceof Table) {
+                runTable((Table) step);
+            } else {
+                throw new IllegalStateException(
+                    "Unsupported requirement step: " + step.getClass().getName()
+                );
             }
         }
     }

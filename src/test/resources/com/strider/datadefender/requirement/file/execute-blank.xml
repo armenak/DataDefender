@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<anonymizer xmlns="https://armenak.github.io/DataDefender/anonymizer">
+  <anonymizer-version>3.0</anonymizer-version>
+  <project>Execute Test</project>
+  <project-version>1.0</project-version>
+  <tables>
+    <execute>  </execute>
+  </tables>
+</anonymizer>

@@ -19,6 +19,7 @@ package com.strider.datadefender.requirement;
 import com.strider.datadefender.requirement.plan.GlobalPlan;
 import com.strider.datadefender.requirement.registry.ClassAndFunctionRegistry;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Collectors;
 import jakarta.xml.bind.Unmarshaller;
@@ -28,6 +29,7 @@ import jakarta.xml.bind.annotation.XmlAccessorType;
 import jakarta.xml.bind.annotation.XmlAttribute;
 import jakarta.xml.bind.annotation.XmlElement;
 import jakarta.xml.bind.annotation.XmlElementWrapper;
+import jakarta.xml.bind.annotation.XmlElements;
 import jakarta.xml.bind.annotation.XmlRootElement;
 
 import org.apache.commons.collections4.CollectionUtils;
@@ -104,23 +106,43 @@ public class Requirement {
     private List<GlobalPlan> plans;
 
     @XmlElementWrapper(name = "tables")
-    @XmlElement(name = "table")
-    private List<Table> tables;
+    @XmlElements({
+        @XmlElement(name = "table", type = Table.class),
+        @XmlElement(name = "execute", type = Execute.class)
+    })
+    private List<RequirementStep> steps = new ArrayList<>();
 
     /**
-     * Returns a list of Table elements that match entries in the passed filter.
-     * Attempts to filter out differences with schema, so 'schema.tablename'  matches 'tablename'.
+     * Returns the Table elements under &lt;tables&gt;, in document order.
+     *
+     * @return
+     */
+    public List<Table> getTables() {
+        return steps.stream()
+            .filter(Table.class::isInstance)
+            .map(Table.class::cast)
+            .collect(Collectors.toList());
+    }
+
+    public void setTables(final List<Table> tables) {
+        steps = new ArrayList<>(tables);
+    }
+
+    /**
+     * Returns the steps to run: every &lt;execute&gt; directly under
+     * &lt;tables&gt;, and the tables matching an entry in the passed filter
+     * (all tables if it's empty).  'schema.tablename' matches 'tablename'.
      *
      * @param filter
      * @return
      */
-    public List<Table> getFilteredTables(List<String> filter) {
+    public List<RequirementStep> getFilteredSteps(List<String> filter) {
         if (CollectionUtils.isEmpty(filter)) {
-            return tables;
+            return steps;
         }
-        return tables.stream().filter((req) ->
-            filter.stream().anyMatch((s) -> {
-                String r = req.getName();
+        return steps.stream().filter((step) ->
+            !(step instanceof Table) || filter.stream().anyMatch((s) -> {
+                String r = ((Table) step).getName();
                 if (s.equalsIgnoreCase(r)) {
                     return true;
                 } else if (s.contains(".") && !r.contains(".")) {

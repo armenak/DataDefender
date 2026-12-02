@@ -64,8 +64,15 @@
     its own <where> clause and exclusions.  Tables are processed in the order
     they're listed, so delete from tables with foreign keys to another table
     before deleting from that table.
+
+    An <execute> runs one SQL statement, either between tables or as an
+    operation under a table.  Between tables it always runs, even when the
+    command line limits which tables are processed; under a table it's
+    skipped along with the table.
   -->
   <tables>
+    <!-- MySQL: allow deleting rows other tables still reference -->
+    <execute>SET FOREIGN_KEY_CHECKS = 0</execute>
     <table name="employees" primary-key="id">
       <anonymize>
         <columns>
@@ -210,5 +217,6 @@
         </columns>
       </anonymize>
     </table>
+    <execute>SET FOREIGN_KEY_CHECKS = 1</execute>
   </tables>
 </anonymizer>

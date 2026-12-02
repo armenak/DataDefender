@@ -40,7 +40,7 @@ import org.apache.commons.collections4.CollectionUtils;
  */
 @XmlAccessorType(XmlAccessType.NONE)
 @Data
-public class Table {
+public class Table implements RequirementStep {
 
     @XmlAttribute
     private String name;
@@ -56,7 +56,8 @@ public class Table {
         @XmlElement(name = "delete", type = Delete.class),
         @XmlElement(name = "anonymize", type = Anonymize.class),
         @XmlElement(name = "insert", type = Insert.class),
-        @XmlElement(name = "truncate", type = Truncate.class)
+        @XmlElement(name = "truncate", type = Truncate.class),
+        @XmlElement(name = "execute", type = Execute.class)
     })
     private List<TableOperation> operations = new ArrayList<>();
 
