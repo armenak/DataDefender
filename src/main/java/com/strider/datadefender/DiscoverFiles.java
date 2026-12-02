@@ -36,7 +36,6 @@ import org.apache.commons.lang3.StringUtils;
  */
 @Command(
     name = "files",
-    version = "1.0",
     mixinStandardHelpOptions = true,
     description = "Run file discovery utility"
 )

@@ -55,6 +55,7 @@ import org.xml.sax.SAXException;
     name = "datadefender",
     mixinStandardHelpOptions = true,
     version = "3.0.0",
+    scope = ScopeType.INHERIT,
     description = "Data detection and anonymization tool",
     synopsisSubcommandLabel = "COMMAND",
     subcommands = {

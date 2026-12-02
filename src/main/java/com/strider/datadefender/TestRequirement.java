@@ -41,7 +41,6 @@ import lombok.extern.log4j.Log4j2;
  */
 @Command(
     name = "test-requirement",
-    version = "1.0",
     mixinStandardHelpOptions = true,
     description = "Loads the requirement file without attempting to anonymize or process anything to check for syntax issues"
 )
