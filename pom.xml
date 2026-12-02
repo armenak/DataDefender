@@ -4,7 +4,7 @@
 
   <groupId>com.strider.datadefender</groupId>
   <artifactId>DataDefender</artifactId>
-  <version>2.0.3</version>
+  <version>3.0.0</version>
   <packaging>jar</packaging>
   <description>Data detection and anonymization tool</description>
 
