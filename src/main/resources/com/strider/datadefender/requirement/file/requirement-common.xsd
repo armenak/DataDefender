@@ -52,15 +52,12 @@
       </xs:extension>
     </xs:complexContent>
   </xs:complexType>
+  <xs:complexType name="table-exclusions">
+    <xs:sequence>
+      <xs:element name="exclude" type="exclude-table" maxOccurs="unbounded"/>
+    </xs:sequence>
+  </xs:complexType>
 
-  <xs:element name="anonymizer-version" default="2.0">
-    <xs:simpleType>
-      <xs:restriction base="xs:double">
-        <xs:minInclusive value="2.0"/>
-        <xs:maxInclusive value="2.0"/>
-      </xs:restriction>
-    </xs:simpleType>
-  </xs:element>
   <xs:element name="project-version">
     <xs:simpleType>
       <xs:restriction base="xs:string">
@@ -135,52 +132,6 @@
     </xs:complexType>
   </xs:element>
 
-  <xs:element name="anonymizer">
-    <xs:complexType>
-      <xs:all>
-        <xs:element ref="anonymizer-version"/>
-        <xs:element name="project" type="xs:string"/>
-        <xs:element ref="project-version"/>
-        <xs:element ref="autoresolve-classes" minOccurs="0"/>
-        <xs:element ref="column-plans" minOccurs="0"/>
-        <xs:element ref="tables"/>
-      </xs:all>
-    </xs:complexType>
-    <xs:key name="plan">
-      <xs:selector xpath="./column-plans/plan"/>
-      <xs:field xpath="@id"/>
-    </xs:key>
-    <xs:keyref name="plan-ref" refer="plan">
-      <xs:selector xpath="./tables/table/columns/column/plan-ref"/>
-      <xs:field xpath="@ref-id"/>
-    </xs:keyref>
-  </xs:element>
-
-  <xs:element name="tables">
-    <xs:complexType>
-      <xs:sequence>
-        <xs:element ref="table" maxOccurs="unbounded"/>
-      </xs:sequence>
-    </xs:complexType>
-  </xs:element>
-  <xs:element name="table">
-    <xs:complexType>
-      <xs:sequence>
-        <xs:element ref="primary-key" minOccurs="0"/>
-        <xs:element name="where" type="xs:string" minOccurs="0"/>
-        <xs:element name="exclusions" minOccurs="0">
-          <xs:complexType>
-            <xs:sequence>
-              <xs:element name="exclude" type="exclude-table" maxOccurs="unbounded"/>
-            </xs:sequence>
-          </xs:complexType>
-        </xs:element>
-        <xs:element ref="columns"/>
-      </xs:sequence>
-      <xs:attribute name="name" type="xs:string" use="required"/>
-      <xs:attribute name="primary-key" type="xs:string"/>
-    </xs:complexType>
-  </xs:element>
   <xs:element name="primary-key">
     <xs:complexType>
       <xs:sequence>

@@ -37,12 +37,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.stream.Collectors;
-import javax.xml.XMLConstants;
 import jakarta.xml.bind.JAXBContext;
 import jakarta.xml.bind.JAXBException;
 import jakarta.xml.bind.Marshaller;
-import javax.xml.validation.Schema;
-import javax.xml.validation.SchemaFactory;
 
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
@@ -169,10 +166,9 @@ public class Generator {
 
         final JAXBContext jc = JAXBContext.newInstance(Requirement.class);
         final Marshaller  marshaller = jc.createMarshaller();
-        final SchemaFactory schemaFactory = SchemaFactory.newInstance(XMLConstants.W3C_XML_SCHEMA_NS_URI);
-        final Schema schema = schemaFactory.newSchema(Generator.class.getResource("requirement.xsd"));
-
-        marshaller.setSchema(schema);
+        marshaller.setSchema(Loader.getSchema(
+            Loader.getSupportedVersion(String.valueOf(requirement.getAnonymizerVersion()))
+        ));
         marshaller.setProperty(Marshaller.JAXB_FORMATTED_OUTPUT, true);
         marshaller.marshal(requirement, outFile);
     }
