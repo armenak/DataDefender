@@ -439,8 +439,9 @@ Each ```<table>``` lists one or more operations, run in the order they appear:
 
 - ```<anonymize>``` anonymizes the ```<columns>``` under it, limited to rows matching its optional ```<where>``` and not matching its ```<exclusions>```.
 - ```<delete>``` deletes the rows matching its ```<where>``` and not matching its ```<exclusions>``` (rows matching an exclusion are kept).  An empty ```<delete/>``` is rejected; use ```<delete all="true"/>``` to delete every row.
+- ```<insert>``` inserts the ```<row>``` elements under it, in order and in one transaction that's rolled back if a row fails.  Each ```<value column="name">``` holds a literal value, converted by the JDBC driver to the column's type; ```<value column="name" null="true"/>``` inserts NULL, and columns left out of a row get their default.  Put an ```<insert>``` after any ```<anonymize>``` to keep its rows from being anonymized, and after a ```<delete>``` of the same rows to make re-running the file safe.
 
-Each operation has its own ```<where>```, ```<exclusions>``` and ```<inclusions>```.  Tables are processed in the order listed, so put tables referencing another by foreign key first when deleting.
+Each ```<anonymize>``` and ```<delete>``` has its own ```<where>```, ```<exclusions>``` and ```<inclusions>```.  Tables are processed in the order listed, so put tables referencing another by foreign key first when deleting.
 
 Exclusions and inclusions can also be set on a single ```<column>```, where they decide whether that column's value is anonymized, and ```name``` is optional (defaulting to the column).  A row or value matching any ```<exclude>``` is skipped.  If there are any ```<include>``` elements, it must also match at least one of them.  Each element matches if any one of its attributes does:
 
@@ -472,6 +473,13 @@ Exclusions and inclusions can also be set on a single ```<column>```, where they
       ...
     </columns>
   </anonymize>
+  <insert>
+    <row>
+      <value column="username">test-admin</value>
+      <value column="role_id">1</value>
+      <value column="deleted_at" null="true"/>
+    </row>
+  </insert>
 </table>
 ```
 

@@ -98,6 +98,24 @@
     </xs:sequence>
     <xs:attribute name="all" type="xs:boolean" default="false"/>
   </xs:complexType>
+  <xs:complexType name="insert">
+    <xs:sequence>
+      <xs:element name="row" type="insert-row" maxOccurs="unbounded"/>
+    </xs:sequence>
+  </xs:complexType>
+  <xs:complexType name="insert-row">
+    <xs:sequence>
+      <xs:element name="value" type="insert-value" maxOccurs="unbounded"/>
+    </xs:sequence>
+  </xs:complexType>
+  <xs:complexType name="insert-value">
+    <xs:simpleContent>
+      <xs:extension base="xs:string">
+        <xs:attribute name="column" type="xs:string" use="required"/>
+        <xs:attribute name="null" type="xs:boolean" default="false"/>
+      </xs:extension>
+    </xs:simpleContent>
+  </xs:complexType>
 
   <xs:element name="tables">
     <xs:complexType>
@@ -114,6 +132,7 @@
         <xs:choice maxOccurs="unbounded">
           <xs:element name="delete" type="delete"/>
           <xs:element name="anonymize" type="anonymize"/>
+          <xs:element name="insert" type="insert"/>
         </xs:choice>
       </xs:sequence>
       <xs:attribute name="name" type="xs:string" use="required"/>

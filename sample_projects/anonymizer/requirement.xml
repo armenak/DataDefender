@@ -163,6 +163,16 @@
           </column>
         </columns>
       </anonymize>
+      <!-- listed after the anonymize, so the inserted rows aren't anonymized.
+         Values are literals, converted to each column's type by the driver;
+         columns left out of a row get their default -->
+      <insert>
+        <row>
+          <value column="username">test-admin</value>
+          <value column="password">ae2b1fca515949e5d54fb22b8ed95575</value>
+          <value column="email" null="true"/>
+        </row>
+      </insert>
     </table>
     <table name="forms-fields">
       <!-- updates happen using the specified primary key(s) in the generated where clause of the update query -->

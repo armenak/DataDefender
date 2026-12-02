@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<anonymizer xmlns="https://armenak.github.io/DataDefender/anonymizer">
+  <anonymizer-version>3.0</anonymizer-version>
+  <project>Insert Test</project>
+  <project-version>1.0</project-version>
+  <tables>
+    <table name="users" primary-key="id">
+      <delete>
+        <where>username LIKE 'test-%'</where>
+      </delete>
+      <insert>
+        <row>
+          <value column="username">test-admin</value>
+          <value column="notes"/>
+          <value column="deleted_at" null="true"/>
+        </row>
+        <row>
+          <value column="username"> test-user </value>
+          <value column="role_id">2</value>
+        </row>
+      </insert>
+    </table>
+  </tables>
+</anonymizer>

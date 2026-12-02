@@ -26,6 +26,7 @@ import com.strider.datadefender.requirement.Column;
 import com.strider.datadefender.requirement.Delete;
 import com.strider.datadefender.requirement.Exclude;
 import com.strider.datadefender.requirement.Include;
+import com.strider.datadefender.requirement.Insert;
 import com.strider.datadefender.requirement.Match;
 import com.strider.datadefender.requirement.Requirement;
 import com.strider.datadefender.requirement.Table;
@@ -35,6 +36,7 @@ import java.lang.reflect.InvocationTargetException;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
+import java.sql.ResultSetMetaData;
 import java.sql.SQLException;
 import java.sql.Types;
 import java.util.ArrayList;
@@ -286,6 +288,92 @@ public class DatabaseAnonymizer implements IAnonymizer {
         } catch (SQLException ex) {
             log.error(ex.toString());
             throw new DatabaseException("Exception deleting from table " + table.getName(), ex);
+        }
+    }
+
+    /**
+     * Returns the SQL type of each passed column, read from the table's
+     * metadata so values can be converted by the driver.
+     *
+     * @param con
+     * @param table
+     * @param columns
+     * @return
+     * @throws SQLException
+     */
+    private Map<String, Integer> getColumnSqlTypes(
+        final Connection con,
+        final Table table,
+        final List<String> columns
+    ) throws SQLException {
+        final String sql = "SELECT " + String.join(", ", columns) + " FROM " + table.getName() + " WHERE 1 = 0";
+        final Map<String, Integer> types = new HashMap<>();
+        try (PreparedStatement stmt = con.prepareStatement(sql);
+            ResultSet rs = stmt.executeQuery()) {
+            final ResultSetMetaData meta = rs.getMetaData();
+            for (int i = 0; i < columns.size(); ++i) {
+                types.put(columns.get(i), meta.getColumnType(i + 1));
+            }
+        }
+        return types;
+    }
+
+    /**
+     * Inserts the rows of the passed insert operation in order, in a single
+     * transaction that's rolled back if any row fails.
+     *
+     * @param table
+     * @param insert
+     * @throws DatabaseException
+     */
+    private void insertRows(final Table table, final Insert insert) throws DatabaseException {
+
+        log.info("Table [{}]. Inserting rows ...", table.getName());
+        final Connection updateCon = dbFactory.getUpdateConnection();
+        final Map<String, PreparedStatement> statements = new HashMap<>();
+        try {
+            final Map<String, Integer> types = getColumnSqlTypes(updateCon, table, insert.getColumnNames());
+            for (final Insert.Row row : insert.getRows()) {
+                final List<String> columns = row.getColumnNames();
+                final String sql = "INSERT INTO " + table.getName() + " (" + String.join(", ", columns)
+                    + ") VALUES (" + getPlaceholders(columns.size()) + ")";
+                PreparedStatement stmt = statements.get(sql);
+                if (stmt == null) {
+                    log.debug("Inserting with: {}", sql);
+                    stmt = updateCon.prepareStatement(sql);
+                    statements.put(sql, stmt);
+                }
+                int paramIndex = 1;
+                for (final Insert.Value value : row.getValues()) {
+                    final int sqlType = types.get(value.getColumn());
+                    final String insertValue = value.getInsertValue();
+                    if (insertValue == null) {
+                        stmt.setNull(paramIndex, sqlType);
+                    } else {
+                        stmt.setObject(paramIndex, insertValue, sqlType);
+                    }
+                    ++paramIndex;
+                }
+                stmt.executeUpdate();
+            }
+            updateCon.commit();
+            log.info("Table [{}]. Inserted {} rows", table.getName(), insert.getRows().size());
+        } catch (SQLException ex) {
+            log.error(ex.toString());
+            try {
+                updateCon.rollback();
+            } catch (SQLException rollbackEx) {
+                log.error("Rollback failed: {}", rollbackEx.toString());
+            }
+            throw new DatabaseException("Exception inserting into table " + table.getName(), ex);
+        } finally {
+            for (final PreparedStatement stmt : statements.values()) {
+                try {
+                    stmt.close();
+                } catch (SQLException ex) {
+                    log.error(ex.toString());
+                }
+            }
         }
     }
 
@@ -547,6 +635,8 @@ public class DatabaseAnonymizer implements IAnonymizer {
                     deleteRows(reqTable, (Delete) operation);
                 } else if (operation instanceof Anonymize) {
                     anonymizeTable(reqTable, (Anonymize) operation);
+                } else if (operation instanceof Insert) {
+                    insertRows(reqTable, (Insert) operation);
                 } else {
                     throw new IllegalStateException(
                         "Unsupported table operation: " + operation.getClass().getName()

@@ -54,7 +54,8 @@ public class Table {
 
     @XmlElements({
         @XmlElement(name = "delete", type = Delete.class),
-        @XmlElement(name = "anonymize", type = Anonymize.class)
+        @XmlElement(name = "anonymize", type = Anonymize.class),
+        @XmlElement(name = "insert", type = Insert.class)
     })
     private List<TableOperation> operations = new ArrayList<>();
 
