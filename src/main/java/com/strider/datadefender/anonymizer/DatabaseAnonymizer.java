@@ -31,6 +31,7 @@ import com.strider.datadefender.requirement.Match;
 import com.strider.datadefender.requirement.Requirement;
 import com.strider.datadefender.requirement.Table;
 import com.strider.datadefender.requirement.TableOperation;
+import com.strider.datadefender.requirement.Truncate;
 
 import java.lang.reflect.InvocationTargetException;
 import java.sql.Connection;
@@ -38,6 +39,7 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.ResultSetMetaData;
 import java.sql.SQLException;
+import java.sql.Statement;
 import java.sql.Types;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -289,6 +291,24 @@ public class DatabaseAnonymizer implements IAnonymizer {
         } catch (SQLException ex) {
             log.error(ex.toString());
             throw new DatabaseException("Exception deleting from table " + table.getName(), ex);
+        }
+    }
+
+    /**
+     * Removes every row from the passed table with TRUNCATE TABLE.
+     *
+     * @param table
+     * @throws DatabaseException
+     */
+    private void truncateTable(final Table table) throws DatabaseException {
+        log.info("Table [{}]. Truncating ...", table.getName());
+        final Connection updateCon = dbFactory.getUpdateConnection();
+        try (Statement stmt = updateCon.createStatement()) {
+            stmt.executeUpdate("TRUNCATE TABLE " + table.getName());
+            updateCon.commit();
+        } catch (SQLException ex) {
+            log.error(ex.toString());
+            throw new DatabaseException("Exception truncating table " + table.getName(), ex);
         }
     }
 
@@ -707,6 +727,8 @@ public class DatabaseAnonymizer implements IAnonymizer {
                     }
                 } else if (operation instanceof Insert) {
                     insertRows(reqTable, (Insert) operation);
+                } else if (operation instanceof Truncate) {
+                    truncateTable(reqTable);
                 } else {
                     throw new IllegalStateException(
                         "Unsupported table operation: " + operation.getClass().getName()

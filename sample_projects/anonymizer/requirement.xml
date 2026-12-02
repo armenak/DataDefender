@@ -132,6 +132,11 @@
     <table name="user_sessions">
       <delete all="true"/>
     </table>
+    <!-- faster than deleting every row, but fails if another table has a
+       foreign key to this one, and can't be rolled back on some databases -->
+    <table name="page_cache">
+      <truncate/>
+    </table>
     <table name="users" primary-key="id">
       <!-- exclusions under a delete keep the rows they match -->
       <delete>

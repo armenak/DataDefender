@@ -20,6 +20,7 @@ import com.strider.datadefender.requirement.Delete;
 import com.strider.datadefender.requirement.Requirement;
 import com.strider.datadefender.requirement.Table;
 import com.strider.datadefender.requirement.TableOperation;
+import com.strider.datadefender.requirement.Truncate;
 
 import java.util.List;
 
@@ -43,13 +44,17 @@ public class LoaderDeleteTest {
     @Test
     public void testLoadsDeletesInOrder() throws Exception {
         final Requirement req = load("delete-valid.xml");
-        assertEquals(2, req.getTables().size());
+        assertEquals(3, req.getTables().size());
 
         final Table sessions = req.getTables().get(0);
         assertEquals(1, sessions.getOperations().size());
         assertTrue(((Delete) sessions.getOperations().get(0)).isAll());
 
-        final List<TableOperation> ops = req.getTables().get(1).getOperations();
+        final Table cache = req.getTables().get(1);
+        assertEquals(1, cache.getOperations().size());
+        assertTrue(cache.getOperations().get(0) instanceof Truncate);
+
+        final List<TableOperation> ops = req.getTables().get(2).getOperations();
         assertEquals(3, ops.size());
 
         final Delete first = (Delete) ops.get(0);

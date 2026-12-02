@@ -22,6 +22,8 @@ import com.strider.datadefender.requirement.Exclude;
 import com.strider.datadefender.requirement.Include;
 import com.strider.datadefender.requirement.Requirement;
 import com.strider.datadefender.requirement.Table;
+import com.strider.datadefender.requirement.TableOperation;
+import com.strider.datadefender.requirement.Truncate;
 
 import java.sql.Connection;
 import java.sql.DriverManager;
@@ -75,9 +77,9 @@ public class DatabaseAnonymizerDeleteTest {
         connection.close();
     }
 
-    private void run(final Delete... deletes) throws Exception {
+    private void run(final TableOperation... operations) throws Exception {
         final Table table = new Table("users");
-        table.getOperations().addAll(List.of(deletes));
+        table.getOperations().addAll(List.of(operations));
         final Requirement requirement = new Requirement();
         requirement.setTables(List.of(table));
         new DatabaseAnonymizer(dbFactory, null, 100, requirement, null).anonymize();
@@ -168,6 +170,15 @@ public class DatabaseAnonymizerDeleteTest {
         delete.setAll(true);
 
         run(delete);
+
+        assertEquals(List.of(), remainingUsernames());
+    }
+
+    @Test
+    public void testTruncate() throws Exception {
+        when(dbFactory.getUpdateConnection()).thenReturn(connection);
+
+        run(new Truncate());
 
         assertEquals(List.of(), remainingUsernames());
     }

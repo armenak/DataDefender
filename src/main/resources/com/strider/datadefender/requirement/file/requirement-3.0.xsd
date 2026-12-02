@@ -140,6 +140,9 @@
           <xs:element name="delete" type="delete"/>
           <xs:element name="anonymize" type="anonymize"/>
           <xs:element name="insert" type="insert"/>
+          <xs:element name="truncate">
+            <xs:complexType/>
+          </xs:element>
         </xs:choice>
       </xs:sequence>
       <xs:attribute name="name" type="xs:string" use="required"/>
