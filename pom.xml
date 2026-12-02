@@ -32,12 +32,11 @@
 
   <properties>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-    <maven.compiler.source>11</maven.compiler.source>
-    <maven.compiler.target>11</maven.compiler.target>
+    <maven.compiler.release>21</maven.compiler.release>
     <sonar.projectKey>DD</sonar.projectKey>
     <execAppDir>${basedir}/exec-app-dir</execAppDir>
     <!-- Sonar project properties, other properties are in m2/settings.xml -->
-    <sonar.java.source>1.8</sonar.java.source>
+    <sonar.java.source>${maven.compiler.release}</sonar.java.source>
     <sonar.language>java</sonar.language>
     <sonar.projectKey>DA</sonar.projectKey>
     <sonar.projectName>DataDefended</sonar.projectName>
@@ -88,8 +87,6 @@
               <version>1.18.40</version>
             </path>
           </annotationProcessorPaths>
-          <source>11</source>
-          <target>11</target>
           <showDeprecation>true</showDeprecation>
         </configuration>
       </plugin>
@@ -139,8 +136,8 @@
                   <manifestEntries>
                     <Main-Class>com.strider.datadefender.DataDefender</Main-Class>
                     <Multi-Release>true</Multi-Release>
-                    <X-Compile-Source-JDK>${maven.compiler.source}</X-Compile-Source-JDK>
-                    <X-Compile-Target-JDK>${maven.compiler.target}</X-Compile-Target-JDK>
+                    <X-Compile-Source-JDK>${maven.compiler.release}</X-Compile-Source-JDK>
+                    <X-Compile-Target-JDK>${maven.compiler.release}</X-Compile-Target-JDK>
                   </manifestEntries>
                 </transformer>
               </transformers>
