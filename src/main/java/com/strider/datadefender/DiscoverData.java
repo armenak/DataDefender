@@ -41,7 +41,6 @@ import lombok.extern.log4j.Log4j2;
  */
 @Command(
     name = "data",
-    version = "1.0",
     mixinStandardHelpOptions = true,
     description = "Run data discovery utility"
 )

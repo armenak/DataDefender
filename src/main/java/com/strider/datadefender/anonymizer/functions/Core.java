@@ -181,7 +181,7 @@ public class Core extends RequirementFunction {
         DateTimeFormatter fmt = DateTimeFormatter.ofPattern(format);
         LocalDate ds = LocalDate.parse(start, fmt);
         LocalDate de = LocalDate.parse(end, fmt);
-        long day = RandomUtils.nextLong(0, de.toEpochDay() - ds.toEpochDay()) + ds.toEpochDay();
+        long day = RandomUtils.secure().randomLong(0, de.toEpochDay() - ds.toEpochDay()) + ds.toEpochDay();
         return LocalDate.ofEpochDay(day).format(fmt);
     }
 
@@ -203,7 +203,7 @@ public class Core extends RequirementFunction {
         DateTimeFormatter fmt = DateTimeFormatter.ofPattern(format);
         LocalDateTime ds = LocalDateTime.parse(start, fmt);
         LocalDateTime de = LocalDateTime.parse(end, fmt);
-        long day = RandomUtils.nextLong(0, de.toEpochSecond(ZoneOffset.UTC) - ds.toEpochSecond(ZoneOffset.UTC)) + ds.toEpochSecond(ZoneOffset.UTC);
+        long day = RandomUtils.secure().randomLong(0, de.toEpochSecond(ZoneOffset.UTC) - ds.toEpochSecond(ZoneOffset.UTC)) + ds.toEpochSecond(ZoneOffset.UTC);
         return LocalDateTime.ofEpochSecond(day, 0, ZoneOffset.UTC).format(fmt);
     }
 
@@ -219,7 +219,7 @@ public class Core extends RequirementFunction {
     public String randomString(@NamedParameter("num") int num, @NamedParameter("length") int length) {
         final StringBuilder randomString = new StringBuilder();
         for (int i = 0; i < num && randomString.length() < length; ++i) {
-            final int r = RandomUtils.nextInt(0, words.size());
+            final int r = RandomUtils.secure().randomInt(0, words.size());
             randomString.append(words.get(r)).append(' ');
         }
         if (randomString.length() > length) {

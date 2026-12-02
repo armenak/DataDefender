@@ -60,7 +60,7 @@ public class BioTest {
             log.debug(generatedUser);
             Matcher m = pattern.matcher(generatedUser);
             assertTrue(m.matches());
-            assertTrue(m.group(1).length() + ObjectUtils.defaultIfNull(m.group(2), "").length() <= maxCharacters);
+            assertTrue(m.group(1).length() + ObjectUtils.getIfNull(m.group(2), "").length() <= maxCharacters);
             assertTrue(m.group(3).length() == numDigits);
         }
     }
@@ -78,8 +78,8 @@ public class BioTest {
             log.debug(generatedEmail);
             Matcher m = pattern.matcher(generatedEmail);
             assertTrue(m.matches());
-            assertTrue(m.group(1).length() + ObjectUtils.defaultIfNull(m.group(2), "").length() <= maxCharacters);
-            assertTrue(ObjectUtils.defaultIfNull(m.group(3), "").length() <= numDigits);
+            assertTrue(m.group(1).length() + ObjectUtils.getIfNull(m.group(2), "").length() <= maxCharacters);
+            assertTrue(ObjectUtils.getIfNull(m.group(3), "").length() <= numDigits);
             assertEquals("domain.com", m.group(4));
         }
     }

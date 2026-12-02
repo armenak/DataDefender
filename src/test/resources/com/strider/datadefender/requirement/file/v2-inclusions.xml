@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<anonymizer xmlns="https://armenak.github.io/DataDefender/anonymizer">
+  <anonymizer-version>2.0</anonymizer-version>
+  <project>Version Test</project>
+  <project-version>1.0</project-version>
+  <tables>
+    <table name="users" primary-key="id">
+      <exclusions>
+        <exclude name="status" not-equals="inactive"/>
+        <exclude name="email" equals="x@example.com" not-like="%@example.com"/>
+      </exclusions>
+      <columns>
+        <column name="username">
+          <exclusions>
+            <exclude not-in="a|b" in-separator="|"/>
+          </exclusions>
+          <plan>
+            <function name="java.lang.String#valueOf">
+              <argument value="user"/>
+            </function>
+          </plan>
+        </column>
+      </columns>
+    </table>
+  </tables>
+</anonymizer>

@@ -1,2 +1,37 @@
 #!/bin/sh
-java -cp ".:extensions/*:extensions:lib:DataDefender.jar" com.strider.datadefender.DataDefender "$@"
+# Runs DataDefender from its install directory (the parent of this script's
+# directory), adding extensions/ and lib/ from the current directory.  Set
+# DATADEFENDER_HOME if this script is copied out of the install.
+
+if [ -n "$DATADEFENDER_HOME" ]; then
+    app_home="$DATADEFENDER_HOME"
+else
+    # Follow symlinks so a link on the PATH finds the real install.
+    script="$0"
+    while [ -L "$script" ]; do
+        link=$(readlink "$script")
+        case "$link" in
+            /*) script="$link" ;;
+            *) script="$(dirname "$script")/$link" ;;
+        esac
+    done
+    app_home=$(cd "$(dirname "$script")/.." && pwd)
+fi
+
+if [ ! -f "$app_home/lib/DataDefender.jar" ]; then
+    echo "DataDefender.jar not found in $app_home/lib, set DATADEFENDER_HOME to the install directory" >&2
+    exit 1
+fi
+
+# A project's own log4j2 configuration overrides the default in the jar.
+log_config=""
+for f in log4j2.properties log4j2.xml log4j2.json; do
+    if [ -f "$f" ]; then
+        log_config="$PWD/$f"
+        break
+    fi
+done
+
+exec java ${log_config:+"-Dlog4j2.configurationFile=$log_config"} \
+    -cp "extensions/*:extensions:lib/*:lib:$app_home/lib/*" \
+    com.strider.datadefender.DataDefender "$@"

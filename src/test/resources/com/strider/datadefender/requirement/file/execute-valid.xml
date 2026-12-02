@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<anonymizer xmlns="https://armenak.github.io/DataDefender/anonymizer">
+  <anonymizer-version>3.0</anonymizer-version>
+  <project>Execute Test</project>
+  <project-version>1.0</project-version>
+  <tables>
+    <execute>SET FOREIGN_KEY_CHECKS = 0</execute>
+    <table name="users">
+      <execute>ALTER TABLE users DISABLE TRIGGER ALL</execute>
+      <delete all="true"/>
+      <execute>ALTER TABLE users ENABLE TRIGGER ALL</execute>
+    </table>
+    <table name="orders">
+      <truncate/>
+    </table>
+    <execute>SET FOREIGN_KEY_CHECKS = 1</execute>
+  </tables>
+</anonymizer>

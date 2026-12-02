@@ -15,7 +15,7 @@
  */
 package com.strider.datadefender.requirement.plan;
 
-import com.strider.datadefender.requirement.Column;
+import com.strider.datadefender.requirement.PlanOwner;
 import com.strider.datadefender.requirement.TypeConverter;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
@@ -209,15 +209,14 @@ public class Plan implements Invokable {
         IllegalAccessException,
         InvocationTargetException {
 
-        if (!(parent instanceof Column)) {
+        if (!(parent instanceof PlanOwner)) {
             return;
         }
 
-        log.debug("Unmarshalling plan for column {}", ((Column) parent).getName());
+        log.debug("Unmarshalling plan for {}", parent);
         log.debug("combiner-glue: {}", combinerGlue);
         log.debug("Function count: {}", () -> CollectionUtils.size(functions));
 
-        final Class<?> columnType = ((Column) parent).getType();
-        initialize(columnType);
+        initialize(((PlanOwner) parent).getType());
     }
 }

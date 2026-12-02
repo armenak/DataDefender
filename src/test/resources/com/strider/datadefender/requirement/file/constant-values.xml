@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<anonymizer xmlns="https://armenak.github.io/DataDefender/anonymizer">
+  <anonymizer-version>3.0</anonymizer-version>
+  <project>Constant Test</project>
+  <project-version>1.0</project-version>
+  <tables>
+    <table name="people" primary-key="id">
+      <anonymize>
+        <columns>
+          <column name="password">
+            <value>changed</value>
+          </column>
+          <column name="age" type="java.lang.Integer" skip-empty="false">
+            <value>18</value>
+          </column>
+          <column name="notes">
+            <value null="true"/>
+          </column>
+        </columns>
+      </anonymize>
+    </table>
+  </tables>
+</anonymizer>

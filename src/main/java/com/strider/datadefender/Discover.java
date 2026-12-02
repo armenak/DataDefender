@@ -45,7 +45,6 @@ import lombok.Setter;
  */
 @Command(
     name = "discover",
-    version = "1.0",
     description = "Run data discovery utility",
     mixinStandardHelpOptions = true,
     subcommands = {

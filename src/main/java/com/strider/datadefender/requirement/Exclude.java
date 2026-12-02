@@ -15,158 +15,101 @@
  */
 package com.strider.datadefender.requirement;
 
-import java.util.Arrays;
+import java.util.ArrayList;
 import java.util.List;
+
 import jakarta.xml.bind.annotation.XmlAccessType;
 import jakarta.xml.bind.annotation.XmlAccessorType;
 import jakarta.xml.bind.annotation.XmlAttribute;
 
+import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
 
+import lombok.AccessLevel;
 import lombok.Data;
+import lombok.EqualsAndHashCode;
+import lombok.Getter;
 import lombok.NoArgsConstructor;
+import lombok.Setter;
 
 /**
- * JAXB class definition for &lt;Exclude&gt; tags defining exclusion rules.
+ * JAXB class for &lt;exclude&gt; elements.  A row (or column value) matching
+ * any exclusion is not processed.
  *
- * The exclude tag has a Name attribute, and either an Equals attribute, a Like
- * attribute (corresponding to an SQL LIKE comparison), or a Null attribute.
- * The Name attribute defines the column's name in the table, and Equals,
- * Like, and Null attributes define the column's excluded value.
- *
- * The Name attribute is optional if the exclude tag is part of a Column tag's
- * exclusion list (the name is then the Column's name).  The Name attribute can
- * still be included to indicate it should be excluded on the basis of the value
- * of another column - however the other column must either be declared as a key
- * or as a Column elsewhere in the table definition.  This restriction does not
- * apply to table exclusions.  Any column can be used for a table exclusion.
- *
- * Excluding empty values is possible by setting the Equals attribute to a blank
- * value.  The Like attribute requires a value.
- *
- * Exclude nulls with the optional Null attribute (takes a boolean value).
- *
- * Inclusions can be defined with the NotLike and NotEquals attribute.  In a
- * list of &lt;Exclusions&gt; and associated &lt;Exclude&gt; tags, a column's
- * value must match at least one NotLike or NotEquals definition if any are
- * defined.
- *
- * Note that column exclusions are not actual SQL exclusions - so some
- * differences may apply, for instance in SQL an = comparison may be case
- * insensitive depending on the character encoding used on the table, and the
- * type of database being queried.
- *
- * @see Table::getExclusions
- * @see Column::getExclusions
  * @author Zaahid Bateson
  */
 @XmlAccessorType(XmlAccessType.NONE)
-@NoArgsConstructor
 @Data
-public class Exclude {
+@EqualsAndHashCode(callSuper = true)
+@NoArgsConstructor
+public class Exclude extends Match {
+
+    /*
+     * Version 2.0 expresses inclusions as not-* attributes on an exclude.
+     * They're moved into Include objects after unmarshalling (see
+     * moveV2Inclusions) and aren't otherwise used.
+     */
+    @Getter(AccessLevel.NONE)
+    @Setter(AccessLevel.NONE)
+    @XmlAttribute(name = "not-equals")
+    private String v2NotEquals;
+
+    @Getter(AccessLevel.NONE)
+    @Setter(AccessLevel.NONE)
+    @XmlAttribute(name = "not-like")
+    private String v2NotLike;
+
+    @Getter(AccessLevel.NONE)
+    @Setter(AccessLevel.NONE)
+    @XmlAttribute(name = "not-in")
+    private String v2NotIn;
 
     /**
-     * Sets both the equals value to an empty string, and excludeNulls to "true"
-     * for the "IgnoreEmpty" shortcut.
+     * Excludes empty strings and nulls, for skip-empty columns.
      */
     Exclude(boolean ignoreEmpty) {
         if (ignoreEmpty) {
-            equals = "";
-            excludeNull = true;
+            setEquals("");
+            setMatchNull(true);
         }
     }
 
     /**
-     * The column name in the database
-     */
-    @XmlAttribute
-    private String name;
-
-    /**
-     * The excluded value if the value should match with an SQL = comparison in
-     * the WHERE clause
-     */
-    @XmlAttribute
-    private String equals;
-
-    /**
-     * The excluded value if the value should match with an SQL LIKE comparison
-     * in the WHERE clause
-     */
-    @XmlAttribute
-    private String like;
-
-    /**
-     * The excluded value if the value should match with an SQL != comparison in
-     * the WHERE clause.
+     * Removes version 2.0 not-* attributes from the passed exclusions and
+     * returns them as equivalent inclusions.
      *
-     * NotEquals values represent "inclusions", where one NotEquals value must
-     * be matched in a series of listed <Exclusions> for the column's value to
-     * be anonymized.
+     * @param exclusions
+     * @return the inclusions, or null if there aren't any
      */
-    @XmlAttribute(name = "not-equals")
-    private String notEquals;
-
-    /**
-     * The excluded value if the value should match with an SQL NOT LIKE
-     * comparison in the WHERE clause.
-     *
-     * NotLike values represent "inclusions", where one NotEquals value must be
-     * matched in a series of listed <Exclusions> for the column's value to be
-     * anonymized.
-     */
-    @XmlAttribute(name = "not-like")
-    private String notLike;
-
-    /**
-     * The excluded value includes nulls.
-     */
-    @XmlAttribute(name = "null")
-    private boolean excludeNull;
-
-    /**
-     * Uses an "IN ()" clause to exclude a large range of values.
-     */
-    @XmlAttribute(name = "in")
-    private String excludeIn;
-
-    /**
-     * Uses an "NOT IN ()" clause to exclude a large range of values.
-     */
-    @XmlAttribute(name = "not-in")
-    private String excludeNotIn;
-
-    /**
-     * Separator String for In attribute, defaults to ",".
-     */
-    @XmlAttribute(name = "in-separator")
-    private String inSeparator = ",";
-
-    /**
-     * Generates a List for "IN" exclusions using the set separator.
-     * 
-     * @return
-     */
-    public List<String> getExcludeInList() {
-        if (StringUtils.isBlank(excludeIn)) {
-            return List.of();
+    static List<Include> moveV2Inclusions(final List<Exclude> exclusions) {
+        final List<Include> inclusions = new ArrayList<>();
+        for (final Exclude exc : CollectionUtils.emptyIfNull(exclusions)) {
+            if (exc.v2NotEquals != null) {
+                final Include inc = exc.newV2Include();
+                inc.setEquals(exc.v2NotEquals);
+                inclusions.add(inc);
+            }
+            if (StringUtils.isNotEmpty(exc.v2NotLike)) {
+                final Include inc = exc.newV2Include();
+                inc.setLike(exc.v2NotLike);
+                inclusions.add(inc);
+            }
+            if (StringUtils.isNotBlank(exc.v2NotIn)) {
+                final Include inc = exc.newV2Include();
+                inc.setIn(exc.v2NotIn);
+                inc.setInSeparator(exc.getInSeparator());
+                inclusions.add(inc);
+            }
+            exc.v2NotEquals = null;
+            exc.v2NotLike = null;
+            exc.v2NotIn = null;
         }
-        return Arrays.asList(
-            StringUtils.splitByWholeSeparator(excludeIn, inSeparator)
-        );
+        return inclusions.isEmpty() ? null : inclusions;
     }
 
-    /**
-     * Generates a List for "NOT IN" exclusions using the set separator.
-     *
-     * @return
-     */
-    public List<String> getExcludeNotInList() {
-        if (StringUtils.isBlank(excludeNotIn)) {
-            return List.of();
-        }
-        return Arrays.asList(
-            StringUtils.splitByWholeSeparator(excludeNotIn, inSeparator)
-        );
+    private Include newV2Include() {
+        final Include inc = new Include();
+        inc.setName(getName());
+        return inc;
     }
 }

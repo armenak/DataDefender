@@ -18,6 +18,7 @@ package com.strider.datadefender.requirement.file;
 import com.strider.datadefender.database.DatabaseException;
 import com.strider.datadefender.database.metadata.TableMetaData;
 import com.strider.datadefender.database.metadata.TableMetaData.ColumnMetaData;
+import com.strider.datadefender.requirement.Anonymize;
 import com.strider.datadefender.requirement.Column;
 import com.strider.datadefender.requirement.plan.Argument;
 import com.strider.datadefender.requirement.plan.Function;
@@ -37,15 +38,12 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.stream.Collectors;
-import javax.xml.XMLConstants;
 import jakarta.xml.bind.JAXBContext;
 import jakarta.xml.bind.JAXBException;
 import jakarta.xml.bind.Marshaller;
-import javax.xml.validation.Schema;
-import javax.xml.validation.SchemaFactory;
 
 import org.apache.commons.collections4.CollectionUtils;
-import org.apache.commons.lang3.StringUtils;
+import org.apache.commons.lang3.Strings;
 import org.xml.sax.SAXException;
 
 import lombok.extern.log4j.Log4j2;
@@ -127,7 +125,7 @@ public class Generator {
                 final List<String> keys = pks.stream().map((col) -> col.getColumnName()).collect(Collectors.toList());
                 table.setPrimaryKeys(keys);
             }
-            table.setColumns(
+            table.getOperations().add(new Anonymize(
                 matches.stream()
                 .filter((c) -> c.getTable() == tMeta)
                 .sorted()
@@ -138,7 +136,7 @@ public class Generator {
                     return column;
                 })
                 .collect(Collectors.toList())
-            );
+            ));
             tables.add(table);
         }
 
@@ -169,10 +167,9 @@ public class Generator {
 
         final JAXBContext jc = JAXBContext.newInstance(Requirement.class);
         final Marshaller  marshaller = jc.createMarshaller();
-        final SchemaFactory schemaFactory = SchemaFactory.newInstance(XMLConstants.W3C_XML_SCHEMA_NS_URI);
-        final Schema schema = schemaFactory.newSchema(Generator.class.getResource("requirement.xsd"));
-
-        marshaller.setSchema(schema);
+        marshaller.setSchema(Loader.getSchema(
+            Loader.getSupportedVersion(String.valueOf(requirement.getAnonymizerVersion()))
+        ));
         marshaller.setProperty(Marshaller.JAXB_FORMATTED_OUTPUT, true);
         marshaller.marshal(requirement, outFile);
     }
@@ -186,7 +183,7 @@ public class Generator {
         return CollectionUtils
             .emptyIfNull(arguments)
             .stream()
-            .filter((a) -> StringUtils.equals(a.getName(), "file"))
+            .filter((a) -> Strings.CS.equals(a.getName(), "file"))
             .findAny()
             .orElse(null);
     }

@@ -39,6 +39,7 @@ import jakarta.xml.bind.annotation.XmlElement;
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.ClassUtils;
 import org.apache.commons.lang3.StringUtils;
+import org.apache.commons.lang3.Strings;
 
 import lombok.AccessLevel;
 import lombok.Data;
@@ -135,7 +136,7 @@ public class Function implements Invokable {
         return methods
             .stream()
             .filter((m) -> {
-                if (!StringUtils.equals(fn, m.getName()) || !Modifier.isPublic(m.getModifiers())) {
+                if (!Strings.CS.equals(fn, m.getName()) || !Modifier.isPublic(m.getModifiers())) {
                     return false;
                 }
                 final int ac = (!isCombinerFunction || Modifier.isStatic(m.getModifiers())) ? argCount : 1;

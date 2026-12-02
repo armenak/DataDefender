@@ -86,7 +86,7 @@ public class Bio extends Core {
      * @return
      */
     public String randomUser() {
-        return randomUser(10, RandomUtils.nextInt(0, 3));
+        return randomUser(10, RandomUtils.secure().randomInt(0, 3));
     }
 
     /**
@@ -104,9 +104,9 @@ public class Bio extends Core {
      */
     public String randomUser(@NamedParameter("maxCharacters") int maxCharacters, @NamedParameter("numDigits") int numDigits) {
         int maxWords = (int) Math.ceil(maxCharacters / 10d);
-        int numWords = (maxWords > 1) ? RandomUtils.nextInt(1, maxWords + 1) : 1;
+        int numWords = (maxWords > 1) ? RandomUtils.secure().randomInt(1, maxWords + 1) : 1;
         String user = randomString(numWords, maxCharacters).toLowerCase().replaceAll("[^a-z ]", "").replace(" ", "_");
-        String digits = (numDigits > 0) ? Integer.toString(RandomUtils.nextInt(0, (int) Math.pow(10, numDigits))) : "";
+        String digits = (numDigits > 0) ? Integer.toString(RandomUtils.secure().randomInt(0, (int) Math.pow(10, numDigits))) : "";
         return user + ("0".repeat(numDigits) + digits).substring(digits.length());
     }
 
@@ -119,7 +119,7 @@ public class Bio extends Core {
      * @return
      */
     public String randomEmail(@NamedParameter("domainName") String domainName) {
-        return randomEmail(domainName, 20, RandomUtils.nextInt(0, 3));
+        return randomEmail(domainName, 20, RandomUtils.secure().randomInt(0, 3));
     }
 
     /**

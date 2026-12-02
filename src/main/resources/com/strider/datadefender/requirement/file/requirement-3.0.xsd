@@ -1,0 +1,246 @@
+<?xml version="1.0"?>
+<xs:schema
+  xmlns:xs="http://www.w3.org/2001/XMLSchema"
+  targetNamespace="https://armenak.github.io/DataDefender/anonymizer"
+  xmlns="https://armenak.github.io/DataDefender/anonymizer"
+  elementFormDefault="qualified"
+>
+
+  <xs:include schemaLocation="requirement-common.xsd"/>
+
+  <!-- names passed with the anonymize command's enable and disable options -->
+  <xs:simpleType name="switch-names">
+    <xs:restriction>
+      <xs:simpleType>
+        <xs:list itemType="xs:NCName"/>
+      </xs:simpleType>
+      <xs:minLength value="1"/>
+    </xs:restriction>
+  </xs:simpleType>
+  <!--
+    enabled is "true" (the default), "false", or names any one of which must
+    be passed to the enable option; mixing true or false with names is
+    rejected in Switchable#validateSwitches
+  -->
+  <xs:attributeGroup name="switches">
+    <xs:attribute name="enabled" type="switch-names"/>
+    <xs:attribute name="disabled" type="switch-names"/>
+  </xs:attributeGroup>
+
+  <!-- an <exclude> or <include> matches if any one of its conditions does -->
+  <xs:complexType name="match">
+    <xs:attribute name="equals" type="xs:string"/>
+    <xs:attribute name="like" type="xs:string"/>
+    <xs:attribute name="null" type="xs:boolean"/>
+    <xs:attribute name="in" type="xs:string"/>
+    <xs:attribute name="in-separator" type="xs:string"/>
+  </xs:complexType>
+  <xs:complexType name="column-match">
+    <xs:complexContent>
+      <xs:extension base="match">
+        <xs:attribute name="name" type="xs:string"/>
+      </xs:extension>
+    </xs:complexContent>
+  </xs:complexType>
+  <xs:complexType name="table-match">
+    <xs:complexContent>
+      <xs:extension base="match">
+        <xs:attribute name="name" type="xs:string" use="required"/>
+      </xs:extension>
+    </xs:complexContent>
+  </xs:complexType>
+  <xs:complexType name="table-exclusions">
+    <xs:sequence>
+      <xs:element name="exclude" type="table-match" maxOccurs="unbounded"/>
+    </xs:sequence>
+  </xs:complexType>
+  <xs:complexType name="table-inclusions">
+    <xs:sequence>
+      <xs:element name="include" type="table-match" maxOccurs="unbounded"/>
+    </xs:sequence>
+  </xs:complexType>
+  <xs:complexType name="column-exclusions">
+    <xs:sequence>
+      <xs:element name="exclude" type="column-match" maxOccurs="unbounded"/>
+    </xs:sequence>
+  </xs:complexType>
+  <xs:complexType name="column-inclusions">
+    <xs:sequence>
+      <xs:element name="include" type="column-match" maxOccurs="unbounded"/>
+    </xs:sequence>
+  </xs:complexType>
+
+  <xs:element name="anonymizer-version" default="3.0">
+    <xs:simpleType>
+      <xs:restriction base="xs:double">
+        <xs:minInclusive value="3.0"/>
+        <xs:maxInclusive value="3.0"/>
+      </xs:restriction>
+    </xs:simpleType>
+  </xs:element>
+
+  <xs:element name="anonymizer">
+    <xs:complexType>
+      <xs:all>
+        <xs:element ref="anonymizer-version"/>
+        <xs:element name="project" type="xs:string"/>
+        <xs:element ref="project-version"/>
+        <xs:element ref="autoresolve-classes" minOccurs="0"/>
+        <xs:element ref="column-plans" minOccurs="0"/>
+        <xs:element ref="tables"/>
+      </xs:all>
+    </xs:complexType>
+    <xs:key name="plan">
+      <xs:selector xpath="./column-plans/plan"/>
+      <xs:field xpath="@id"/>
+    </xs:key>
+    <xs:keyref name="plan-ref" refer="plan">
+      <xs:selector xpath="./tables/table/anonymize/columns/column/plan-ref | ./tables/table/anonymize/columns/column/json/path/plan-ref"/>
+      <xs:field xpath="@ref-id"/>
+    </xs:keyref>
+  </xs:element>
+
+  <xs:complexType name="anonymize">
+    <xs:sequence>
+      <xs:element name="where" type="xs:string" minOccurs="0"/>
+      <xs:element name="exclusions" type="table-exclusions" minOccurs="0"/>
+      <xs:element name="inclusions" type="table-inclusions" minOccurs="0"/>
+      <xs:element ref="columns"/>
+    </xs:sequence>
+    <xs:attributeGroup ref="switches"/>
+  </xs:complexType>
+  <!-- all="true" excluding the other conditions is checked in Delete#validate -->
+  <xs:complexType name="delete">
+    <xs:sequence>
+      <xs:element name="where" type="xs:string" minOccurs="0"/>
+      <xs:element name="exclusions" type="table-exclusions" minOccurs="0"/>
+      <xs:element name="inclusions" type="table-inclusions" minOccurs="0"/>
+    </xs:sequence>
+    <xs:attribute name="all" type="xs:boolean" default="false"/>
+    <xs:attributeGroup ref="switches"/>
+  </xs:complexType>
+  <xs:complexType name="insert">
+    <xs:sequence>
+      <xs:element name="row" type="insert-row" maxOccurs="unbounded"/>
+    </xs:sequence>
+    <!-- comma-separated columns to look an existing row up by -->
+    <xs:attribute name="match" type="xs:string"/>
+    <xs:attribute name="if-exists" default="error">
+      <xs:simpleType>
+        <xs:restriction base="xs:string">
+          <xs:enumeration value="error"/>
+          <xs:enumeration value="skip"/>
+          <xs:enumeration value="update"/>
+        </xs:restriction>
+      </xs:simpleType>
+    </xs:attribute>
+    <xs:attributeGroup ref="switches"/>
+  </xs:complexType>
+  <xs:complexType name="insert-row">
+    <xs:sequence>
+      <xs:element name="value" type="insert-value" maxOccurs="unbounded"/>
+    </xs:sequence>
+  </xs:complexType>
+  <!-- null="true" excluding content is checked in Literal#validate -->
+  <xs:complexType name="literal">
+    <xs:simpleContent>
+      <xs:extension base="xs:string">
+        <xs:attribute name="null" type="xs:boolean" default="false"/>
+      </xs:extension>
+    </xs:simpleContent>
+  </xs:complexType>
+  <xs:complexType name="insert-value">
+    <xs:simpleContent>
+      <xs:extension base="literal">
+        <xs:attribute name="column" type="xs:string" use="required"/>
+      </xs:extension>
+    </xs:simpleContent>
+  </xs:complexType>
+
+  <!-- a single SQL statement; a blank one is rejected in Execute#validate -->
+  <xs:complexType name="execute">
+    <xs:simpleContent>
+      <xs:extension base="xs:string">
+        <xs:attributeGroup ref="switches"/>
+      </xs:extension>
+    </xs:simpleContent>
+  </xs:complexType>
+
+  <!-- tables and statements run in the order they're listed -->
+  <xs:element name="tables">
+    <xs:complexType>
+      <xs:choice maxOccurs="unbounded">
+        <xs:element ref="table"/>
+        <xs:element name="execute" type="execute"/>
+      </xs:choice>
+    </xs:complexType>
+  </xs:element>
+  <!-- operations under a table run in the order they're listed -->
+  <xs:element name="table">
+    <xs:complexType>
+      <xs:sequence>
+        <xs:element ref="primary-key" minOccurs="0"/>
+        <xs:choice maxOccurs="unbounded">
+          <xs:element name="delete" type="delete"/>
+          <xs:element name="anonymize" type="anonymize"/>
+          <xs:element name="insert" type="insert"/>
+          <xs:element name="truncate">
+            <xs:complexType>
+              <xs:attributeGroup ref="switches"/>
+            </xs:complexType>
+          </xs:element>
+          <xs:element name="execute" type="execute"/>
+        </xs:choice>
+      </xs:sequence>
+      <xs:attribute name="name" type="xs:string" use="required"/>
+      <xs:attribute name="primary-key" type="xs:string"/>
+      <xs:attributeGroup ref="switches"/>
+    </xs:complexType>
+  </xs:element>
+
+  <!-- paths run in order over a column's JSON value -->
+  <xs:complexType name="json">
+    <xs:sequence>
+      <xs:element name="path" type="json-path" maxOccurs="unbounded"/>
+    </xs:sequence>
+  </xs:complexType>
+  <xs:complexType name="json-path">
+    <xs:choice>
+      <xs:element name="plan" type="plan"/>
+      <xs:element name="plan-ref" type="plan-ref"/>
+      <xs:element name="value" type="literal"/>
+    </xs:choice>
+    <!-- a JSONPath expression, e.g. $.studentId or $..essay -->
+    <xs:attribute name="select" type="xs:string" use="required"/>
+    <xs:attribute name="skip-empty" type="xs:boolean" default="true"/>
+  </xs:complexType>
+
+  <xs:element name="columns">
+    <xs:complexType>
+      <xs:sequence>
+        <xs:element ref="column" maxOccurs="unbounded"/>
+      </xs:sequence>
+    </xs:complexType>
+  </xs:element>
+  <xs:element name="column">
+    <xs:complexType>
+      <xs:sequence>
+        <xs:element name="exclusions" type="column-exclusions" minOccurs="0"/>
+        <xs:element name="inclusions" type="column-inclusions" minOccurs="0"/>
+        <xs:choice>
+          <xs:element name="plan" type="plan"/>
+          <xs:element name="plan-ref" type="plan-ref"/>
+          <xs:element name="value" type="literal"/>
+          <xs:element name="json" type="json"/>
+        </xs:choice>
+      </xs:sequence>
+      <xs:attribute name="name" type="xs:string" use="required"/>
+      <xs:attribute name="type" type="package-class" default="java.lang.String"/>
+      <xs:attribute name="skip-empty" type="xs:boolean" default="true"/>
+      <!-- unique with a <value> is rejected in Column#afterUnmarshal -->
+      <xs:attribute name="unique" type="xs:boolean" default="false"/>
+      <xs:attributeGroup ref="switches"/>
+    </xs:complexType>
+  </xs:element>
+
+</xs:schema>

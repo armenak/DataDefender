@@ -19,8 +19,10 @@ import com.strider.datadefender.anonymizer.DatabaseAnonymizer;
 import com.strider.datadefender.anonymizer.IAnonymizer;
 import com.strider.datadefender.database.IDbFactory;
 import com.strider.datadefender.requirement.Requirement;
+import com.strider.datadefender.requirement.RequirementException;
 import com.strider.datadefender.requirement.registry.ClassAndFunctionRegistry;
 
+import java.util.ArrayList;
 import java.util.concurrent.Callable;
 import java.util.List;
 
@@ -42,7 +44,6 @@ import lombok.extern.log4j.Log4j2;
  */
 @Command(
     name = "anonymize",
-    version = "1.0",
     mixinStandardHelpOptions = true,
     description = "Run anonymization utility"
 )
@@ -58,6 +59,22 @@ public class Anonymize implements Callable<Integer> {
     @ArgGroup(exclusive = false, multiplicity = "1", heading = "Database connection settings%n")
     private DbConfig dbConfig;
 
+    @Option(
+        names = "--enable",
+        paramLabel = "<name>",
+        split = ",",
+        description = "Run elements whose enabled attribute lists the name"
+    )
+    private List<String> enable = new ArrayList<>();
+
+    @Option(
+        names = "--disable",
+        paramLabel = "<name>",
+        split = ",",
+        description = "Skip elements whose disabled attribute lists the name"
+    )
+    private List<String> disable = new ArrayList<>();
+
     @Parameters(paramLabel = "tables", description = "Limit anonymization to specified tables")
     private List<String> tables;
 
@@ -69,6 +86,14 @@ public class Anonymize implements Callable<Integer> {
         log.info("Username: {}, Password provided: {}", dbConfig.getUsername(), (StringUtils.isNotBlank(dbConfig.getPassword()) ? "yes" : "no"));
         log.info("Batch size: {}", batchSize);
         log.info("Limiting to tables: {}", CollectionUtils.isEmpty(tables) ? "<all tables selected>" : StringUtils.join(tables, ", "));
+        log.info("Enabled names: {}, disabled names: {}", enable, disable);
+
+        try {
+            requirement.applySwitches(enable, disable);
+        } catch (RequirementException e) {
+            log.error(e.getMessage());
+            return 1;
+        }
 
         IDbFactory factory = IDbFactory.get(dbConfig);
         ClassAndFunctionRegistry.singleton().initialize(factory);

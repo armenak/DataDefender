@@ -21,6 +21,7 @@ import java.util.List;
 import java.util.stream.Collectors;
 
 import org.apache.commons.lang3.StringUtils;
+import org.apache.commons.lang3.Strings;
 
 import lombok.AccessLevel;
 import lombok.Data;
@@ -135,7 +136,7 @@ public class TableMetaData implements Comparable<TableMetaData> {
     public ColumnMetaData getColumn(String name) {
         return columns
             .stream()
-            .filter((c) -> StringUtils.equalsIgnoreCase(name, c.columnName))
+            .filter((c) -> Strings.CI.equals(name, c.columnName))
             .findAny()
             .orElse(null);
     }

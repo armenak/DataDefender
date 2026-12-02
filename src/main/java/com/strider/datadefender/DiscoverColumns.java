@@ -42,7 +42,6 @@ import org.apache.commons.lang3.StringUtils;
  */
 @Command(
     name = "columns",
-    version = "1.0",
     mixinStandardHelpOptions = true,
     description = "Run column discovery utility"
 )

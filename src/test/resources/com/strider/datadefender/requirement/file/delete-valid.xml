@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<anonymizer xmlns="https://armenak.github.io/DataDefender/anonymizer">
+  <anonymizer-version>3.0</anonymizer-version>
+  <project>Delete Test</project>
+  <project-version>1.0</project-version>
+  <autoresolve-classes>
+    <package name="java.lang"/>
+  </autoresolve-classes>
+  <tables>
+    <table name="sessions">
+      <delete all="true"/>
+    </table>
+    <table name="cache">
+      <truncate/>
+    </table>
+    <table name="users" primary-key="id">
+      <delete>
+        <where>last_login &lt; '2020-01-01'</where>
+        <exclusions>
+          <exclude name="username" in="admin,root"/>
+        </exclusions>
+      </delete>
+      <anonymize>
+        <where>username != 'admin'</where>
+        <columns>
+          <column name="username">
+            <plan>
+              <function name="String#valueOf">
+                <argument value="user"/>
+              </function>
+            </plan>
+          </column>
+        </columns>
+      </anonymize>
+      <delete>
+        <exclusions>
+          <exclude name="status" equals="active"/>
+        </exclusions>
+      </delete>
+    </table>
+  </tables>
+</anonymizer>

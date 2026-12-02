@@ -79,16 +79,16 @@ public class Address extends Core {
     }
 
     public String randomCanadianOrUsFiveDigitPostalCode() {
-        if (RandomUtils.nextBoolean()) {
+        if (RandomUtils.secure().randomBoolean()) {
             return randomCanadianPostalCode();
         }
         return randomUsZipCode();
     }
 
     public String randomCanadianOrUsFiveOrNineDigitPostalCode() {
-        if (RandomUtils.nextBoolean()) {
+        if (RandomUtils.secure().randomBoolean()) {
             return randomCanadianPostalCode();
-        } else if (RandomUtils.nextBoolean()) {
+        } else if (RandomUtils.secure().randomBoolean()) {
             return randomUsZipCode();
         
         }

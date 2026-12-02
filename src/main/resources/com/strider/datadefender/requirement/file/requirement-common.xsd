@@ -1,0 +1,120 @@
+<?xml version="1.0"?>
+<xs:schema
+  xmlns:xs="http://www.w3.org/2001/XMLSchema"
+  targetNamespace="https://armenak.github.io/DataDefender/anonymizer"
+  xmlns="https://armenak.github.io/DataDefender/anonymizer"
+  elementFormDefault="qualified"
+>
+
+  <xs:simpleType name="package-class">
+    <xs:restriction base="xs:string">
+      <xs:pattern value="([a-zA-Z_$][a-zA-Z0-9_$]*\.?)*"/>
+    </xs:restriction>
+  </xs:simpleType>
+  <xs:complexType name="plan">
+    <xs:sequence>
+      <xs:element ref="function" minOccurs="0" maxOccurs="unbounded"/>
+    </xs:sequence>
+    <xs:attribute name="combiner">
+      <xs:simpleType>
+        <xs:restriction base="xs:string">
+          <xs:pattern value="([a-zA-Z_$][a-zA-Z0-9_$]*\.?)*((::|#)?[a-zA-Z_$][a-zA-Z0-9_$]+)?"/>
+        </xs:restriction>
+      </xs:simpleType>
+    </xs:attribute>
+    <xs:attribute name="combiner-glue" type="combiner-glue"/>
+  </xs:complexType>
+  <xs:complexType name="plan-global">
+    <xs:complexContent>
+      <xs:extension base="plan">
+        <xs:attribute name="id" type="xs:NCName" use="required"/>
+      </xs:extension>
+    </xs:complexContent>
+  </xs:complexType>
+  <xs:complexType name="plan-ref">
+    <xs:attribute name="ref-id" type="xs:QName" use="required"/>
+  </xs:complexType>
+
+  <xs:element name="project-version">
+    <xs:simpleType>
+      <xs:restriction base="xs:string">
+        <xs:pattern value="[0-9]+\.[0-9]+(\.[0-9]+)?"/>
+      </xs:restriction>
+    </xs:simpleType>
+  </xs:element>
+  <xs:element name="package">
+    <xs:complexType>
+      <xs:attribute name="name" type="package-class" use="required"/>
+    </xs:complexType>
+  </xs:element>
+
+  <xs:simpleType name="combiner-glue">
+    <xs:restriction base="xs:string">
+      <xs:whiteSpace value="preserve"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:element name="element">
+    <xs:complexType>
+      <xs:attribute name="pass-current-value" type="xs:boolean" default="false"/>
+      <xs:attribute name="value" type="xs:string"/>
+    </xs:complexType>
+  </xs:element>
+  <xs:element name="array">
+    <xs:complexType>
+      <xs:sequence>
+        <xs:element ref="element" minOccurs="0" maxOccurs="unbounded"/>
+      </xs:sequence>
+    </xs:complexType>
+  </xs:element>
+  <xs:element name="argument">
+    <xs:complexType>
+      <xs:sequence>
+        <xs:element ref="element" minOccurs="0" maxOccurs="unbounded"/>
+      </xs:sequence>
+      <xs:attribute name="name" type="xs:string"/>
+      <xs:attribute name="type" type="package-class" default="java.lang.String"/>
+      <xs:attribute name="pass-current-value" type="xs:boolean" default="false"/>
+      <xs:attribute name="value" type="xs:string"/>
+    </xs:complexType>
+  </xs:element>
+  <xs:element name="function">
+    <xs:complexType>
+      <xs:sequence>
+        <xs:element ref="argument" minOccurs="0" maxOccurs="unbounded"/>
+      </xs:sequence>
+      <xs:attribute name="name">
+        <xs:simpleType>
+          <xs:restriction base="xs:string">
+            <xs:pattern value="([a-zA-Z_$][a-zA-Z0-9_$]*\.?)*((::|#)[a-zA-Z_$][a-zA-Z0-9_$]+)?"/>
+          </xs:restriction>
+        </xs:simpleType>
+      </xs:attribute>
+      <xs:attribute name="combiner-glue" type="combiner-glue"/>
+    </xs:complexType>
+  </xs:element>
+
+  <xs:element name="autoresolve-classes">
+    <xs:complexType>
+      <xs:sequence>
+        <xs:element ref="package" maxOccurs="unbounded"/>
+      </xs:sequence>
+    </xs:complexType>
+  </xs:element>
+  <xs:element name="column-plans">
+    <xs:complexType>
+      <xs:sequence>
+        <xs:element name="plan" type="plan-global" maxOccurs="unbounded"/>
+      </xs:sequence>
+    </xs:complexType>
+  </xs:element>
+
+  <xs:element name="primary-key">
+    <xs:complexType>
+      <xs:sequence>
+        <xs:element name="key" type="xs:string" maxOccurs="unbounded"/>
+      </xs:sequence>
+    </xs:complexType>
+  </xs:element>
+
+</xs:schema>

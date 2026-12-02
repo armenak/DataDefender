@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<anonymizer xmlns="https://armenak.github.io/DataDefender/anonymizer">
+  <anonymizer-version>3.0</anonymizer-version>
+  <project>JSON Test</project>
+  <project-version>1.0</project-version>
+  <column-plans>
+    <plan id="reverse">
+      <function name="com.strider.datadefender.anonymizer.JsonTestFunctions#reverse">
+        <argument name="text" pass-current-value="true"/>
+      </function>
+    </plan>
+  </column-plans>
+  <tables>
+    <table name="forms" primary-key="id">
+      <anonymize>
+        <columns>
+          <column name="data">
+            <json>
+              <path select="$.studentId">
+                <plan>
+                  <function name="com.strider.datadefender.anonymizer.JsonTestFunctions#digits"/>
+                </plan>
+              </path>
+              <path select="$..essay">
+                <plan-ref ref-id="reverse"/>
+              </path>
+              <path select="$.contacts[*].email">
+                <value>x@example.com</value>
+              </path>
+              <path select="$.active">
+                <value>false</value>
+              </path>
+              <path select="$.empty">
+                <value>filled</value>
+              </path>
+              <path select="$.missing">
+                <value>added</value>
+              </path>
+              <path select="$.address">
+                <value>flattened</value>
+              </path>
+            </json>
+          </column>
+        </columns>
+      </anonymize>
+    </table>
+  </tables>
+</anonymizer>

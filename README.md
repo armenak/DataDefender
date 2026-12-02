@@ -1,5 +1,4 @@
 [![License](http://img.shields.io/:license-apache-blue.svg?style=flat-square)](http://www.apache.org/licenses/LICENSE-2.0.html)
-[![Build Status](https://travis-ci.org/armenak/DataDefender.svg?branch=master)](https://travis-ci.org/armenak/DataDefender)
 [![Scrutinizer Code Quality](https://scrutinizer-ci.com/g/armenak/DataDefender/badges/quality-score.png?b=master)](https://scrutinizer-ci.com/g/armenak/DataDefender/?branch=master)
 [![Code Coverage](https://scrutinizer-ci.com/g/armenak/DataDefender/badges/coverage.png?b=master)](https://scrutinizer-ci.com/g/armenak/DataDefender/?branch=master)
 
@@ -11,6 +10,7 @@ Table of content
 - [Purpose](#purpose)
 - [Features](#features)
 - [Prerequisites](#prerequisites)
+- [Installation](#installation)
 - [Build from source](#build-from-source)
 - [Including JDBC Drivers](#including-jdbc-drivers)
 - [Extensions](#extensions)
@@ -24,7 +24,7 @@ Table of content
 - [Anonymizer](#anonymizer)
 - [Requirement Tester](#requirement-tester)
 - [Logging (and database logging)](#logging)
-- [Upgrading to 2.0](#upgrading-to-20)
+- [Requirement format 3.0](#requirement-format-30)
 - [Features and issues](#features-and-issues)
 - [Code quality](#code-quality)
 
@@ -49,45 +49,50 @@ Features
 
 Prerequisites
 ----------------
-1. JDK 11+
-2. Maven 3+
+1. Java 21+
+2. Maven 3.6.3+ (only to build from source)
+
+Installation
+------------
+Download ```DataDefender-<version>.zip``` or ```DataDefender-<version>.tar.gz``` from the [releases page](https://github.com/armenak/DataDefender/releases) and unpack it anywhere.  The install contains a ```bin``` directory with the ```datadefender``` and ```datadefender.bat``` launchers, and a ```lib``` directory with DataDefender.jar.
+
+Add the ```bin``` directory to your PATH, or link the launcher from a directory that's already on it:
+
+```
+ln -s /path/to/DataDefender-3.0.0/bin/datadefender ~/.local/bin/datadefender
+```
+
+The launcher finds the install by following that link.  If you copy the script somewhere instead, set the ```DATADEFENDER_HOME``` environment variable to the install directory.
+
+Projects then only need their own files (argument files, requirement files and so on), and ```datadefender``` is run from the project's directory.  See [Extensions](#extensions) for project-specific ```extensions``` and ```lib``` directories.
 
 Build from source
 -----------------
-1. Download ZIP file and unzip in a directory of your choice, or clone repo
+1. Clone the repository, or download and unpack its source
 2. cd {dir}/DataDefender/
 3. mvn package
-4. DataDefender.jar will be located in "target" directory {dir}/DataDefender/target/
+4. The install is created at ```target/DataDefender-<version>/```, with ```.zip``` and ```.tar.gz``` archives of it alongside.  The install can be run in place or copied anywhere.
 
 Including JDBC Drivers
 -----------------
-JDBC drivers are included as optional dependencies included in maven profiles that can be activated.  Valid options are:
+The MariaDB, PostgreSQL and SQL Server drivers are always included, along with sqlite-jdbc for file discovery.  The MariaDB driver also connects to most MySQL servers.  The MySQL Connector/J and Oracle drivers aren't included in release downloads because of their licenses: download the driver's jar file and copy it into the install's ```lib``` directory to use it from every project, or into a ```lib``` directory in a project's directory to use it only there.
 
-- mariadb
-- mysql
-- sqlserver
-- postgresql
-- oracle
-
-In addition, a property to activate all drivers is available as well for convenience:
-
-- jdbc-drivers-all
-
-Example builds:
+When building from source, the MySQL and Oracle drivers can instead be built into the jar by activating the ```mysql``` or ```oracle``` maven profiles, or both with the ```jdbc-drivers-all``` property:
 
 ```
-mvn package -P mariadb,mysql
-mvn package -Djdbc-drivers-all
+mvn package -P mysql
 mvn package -P oracle
+mvn package -Djdbc-drivers-all
 ```
-
-Alternatively, the JDBC drivers can be included as jar files in a 'lib' folder under your project folder (where the jar and scripts are copied to).
-
-Note: sqlite-jdbc is included always for file discovery.
 
 Extensions
 ------------
-Additional jar files/classes can be added under an 'extensions' directory in the current working directory.  The default 'datadefender' scripts copied to the target directory adds classes/jar files under 'extensions' to the classpath.  The 'extensions' directory is meant to house extensions for a project, for example additional anonymization or discovery routines, etc... additional libraries required may be included more appropriately in a 'lib' directory.
+The ```datadefender``` launcher adds two directories from the current working directory (normally a project's directory) to the classpath, so a project can carry its own code and libraries:
+
+- ```extensions```: jar files and classes that extend DataDefender for the project, for example additional anonymization or discovery routines.
+- ```lib```: additional jar files, such as a JDBC driver or libraries an extension needs.
+
+Jar files in the install's own ```lib``` directory are available to every project.
 
 See [sample_projects/anonymizer/]([sample_projects/anonymizer/) for an example.
 
@@ -97,7 +102,7 @@ We encourage you to contribute to DataDefender! Please check out the [Contributi
 
 How to run
 ----------
-The toolkit is implemented as a command line program. To run it first build the application as above (mvn package). This will generate an executable jar file in the "target" directory. For your convenience executable 'sh' and 'bat' files are created as well.  You may need to adjust permissions for the executable shell script (chmod +x datadefender). Once this has been done you can get help by running 'datadefender' or 'datadefender.bat' in your shell/command prompt:
+The toolkit is implemented as a command line program.  Once it's [installed](#installation), you can get help by running 'datadefender' or 'datadefender.bat' in your shell/command prompt:
 
 ``` datadefender help ```
 
@@ -399,12 +404,18 @@ Usage: datadefender anonymize ([-u=<username>] [-p[=<password>]]
                               [--exclude-table-pattern-metadata=<excludeTablePatterns>]...
                               [--vendor=<vendor>] [--url=<url>])
                               [-hvV] [--debug] [-b=<batchSize>]
-                              -r=<requirementFile> [tables...]
+                              -r=<requirementFile>
+                              [--disable=<name>[,<name>...]]...
+                              [--enable=<name>[,<name>...]]... [tables...]
 Run anonymization utility
       [tables...]         Limit anonymization to specified tables
   -b, --batch-size=<batchSize>
                           Number of update queries to batch together
       --debug             Enable debug logging in log file
+      --disable=<name>[,<name>...]
+                          Skip elements whose disabled attribute lists the name
+      --enable=<name>[,<name>...]
+                          Run elements whose enabled attribute lists the name
   -h, --help              Show this help message and exit.
   -r, --requirement-file=<requirementFile>
                           Requirement XML file
@@ -433,6 +444,115 @@ Database connection settings
 ```
 
 In this mode, data anonymization is performed on the database based on the requirements file. The requirements file is an XML-formatted file describing which tables and columns should be anonymized, and how.  For an example, refer to [sample_projects/anonymizer/requirement.xml](sample_projects/anonymizer/requirement.xml).
+
+Each ```<table>``` lists one or more operations, run in the order they appear:
+
+- ```<anonymize>``` anonymizes the ```<columns>``` under it, limited to rows matching its optional ```<where>``` and not matching its ```<exclusions>```.  A column is set by a ```<plan>``` or ```<plan-ref>```, or to a literal with ```<value>text</value>``` (converted to the column's ```type```), or to NULL with ```<value null="true"/>```.  When every column in an ```<anonymize>``` is a literal with ```skip-empty="false"``` and no column exclusions or inclusions, it runs as a single ```UPDATE``` statement, which is much faster on large tables and doesn't need a primary key.
+
+  For a column holding JSON, a ```<json>``` element in place of the plan anonymizes values inside it.  Each ```<path>``` selects values with a [JSONPath](https://github.com/json-path/JsonPath) expression, e.g. ```$.studentId```, ```$..essay``` (at any depth) or ```$.contacts[*].email``` (in each element of an array), and replaces each one with a ```<plan>```, ```<plan-ref>``` or literal ```<value>```.  The plan is passed the selected value as its current value, so ```pass-current-value``` works as it does for columns.  Paths run in order; one that matches nothing in a row is skipped.  A replacement keeps the original's JSON type where it can (digits for a number stay a number, "true"/"false" for a boolean stay a boolean), key order and untouched values are kept, and objects or arrays selected by a path are left as they are.  ```skip-empty``` (default true) leaves null and empty values alone.  Values that aren't valid JSON are left unchanged, and counted in a warning at the end of the table.  JSON values aren't truncated to fit the column, since that would make them invalid.
+
+  ```xml
+  <column name="form_data">
+    <json>
+      <path select="$.studentId">
+        <plan>
+          <function name="Core#randomStringFromPattern">
+            <argument name="pattern" value="[0-9]{8}"/>
+          </function>
+        </plan>
+      </path>
+      <path select="$..essay">
+        <plan-ref ref-id="lipsum-similar"/>
+      </path>
+    </json>
+  </column>
+  ```
+
+  For a column with a unique key, set ```unique="true"``` on the ```<column>```.  Every value the column holds is loaded first, and the plan is called again whenever it returns one of those or a value already given to another row, so the key never conflicts and no row ends up with another row's real value.  Values are compared ignoring case and trailing spaces, as many databases' unique keys do.  If the plan can't produce an unused value in 100 tries, the run stops with an error, so a plan with too few possible values fails instead of looping.  ```unique``` can't be used with a literal ```<value>```.
+- ```<delete>``` deletes the rows matching its ```<where>``` and not matching its ```<exclusions>``` (rows matching an exclusion are kept).  An empty ```<delete/>``` is rejected; use ```<delete all="true"/>``` to delete every row.
+- ```<execute>``` runs the single SQL statement it contains, e.g. to disable triggers around other operations.
+- ```<truncate/>``` removes every row with ```TRUNCATE TABLE```, which is much faster than ```<delete all="true"/>``` on large tables.  Most databases refuse to truncate a table referenced by a foreign key, and some (e.g. MySQL and Oracle) commit a truncate immediately, so it can't be rolled back; use ```<delete all="true"/>``` in those cases.
+- ```<insert>``` inserts the ```<row>``` elements under it, in order and in one transaction that's rolled back if a row fails.  Each ```<value column="name">``` holds a literal value, converted by the JDBC driver to the column's type; ```<value column="name" null="true"/>``` inserts NULL, and columns left out of a row get their default.  Put an ```<insert>``` after any ```<anonymize>``` to keep its rows from being anonymized.
+
+  To make re-running the file safe, give the ```<insert>``` a ```match``` attribute naming the column(s) that identify an existing row (comma-separated), and an ```if-exists``` attribute saying what to do when one is found: ```skip``` leaves it alone, ```update``` sets its other columns to the row's values, and ```error``` (the default) stops with an error.  Each row is looked up by its own values for the match columns, so every row needs a value for each of them.  With ```skip``` or ```update``` and no ```match```, rows are matched by the table's primary key.
+
+Each ```<anonymize>``` and ```<delete>``` has its own ```<where>```, ```<exclusions>``` and ```<inclusions>```.  Tables are processed in the order listed, so put tables referencing another by foreign key first when deleting.
+
+```<execute>``` can also be placed directly under ```<tables>```, between ```<table>``` entries, for setup and teardown statements.  These always run, even when the tables to anonymize are limited on the command line, while an ```<execute>``` under a ```<table>``` is skipped along with its table.  Statements run on the same connection as the other operations, so session settings carry over:
+
+```xml
+<tables>
+  <execute>SET FOREIGN_KEY_CHECKS = 0</execute>
+  <table name="users">
+    ...
+  </table>
+  <execute>SET FOREIGN_KEY_CHECKS = 1</execute>
+</tables>
+```
+
+A ```<table>```, ```<anonymize>```, ```<delete>```, ```<insert>```, ```<truncate/>```, ```<execute>``` or ```<column>``` can be switched on or off with an ```enabled``` or ```disabled``` attribute:
+
+- ```enabled="false"``` switches it off without having to comment it out.
+- ```enabled="student-id"``` switches it off unless ```--enable student-id``` is passed.  Several space-separated names (```enabled="student-id all-ids"```) switch it on if any one of them is passed.
+- ```disabled="keep-emails"``` runs it unless ```--disable keep-emails``` is passed, again with any number of space-separated names.
+
+With both attributes, the element runs only if both allow it.  ```--enable``` and ```--disable``` can be repeated or take comma-separated names (```--enable student-id,test-accounts```), and a name that no element in the file uses is rejected, so a misspelled name doesn't silently skip anything.  An ```<anonymize>``` whose columns are all switched off is skipped.
+
+```xml
+<table name="users" primary-key="id">
+  <anonymize>
+    <columns>
+      <column name="student_id" enabled="student-id">...</column>
+      <column name="email" disabled="keep-emails">...</column>
+    </columns>
+  </anonymize>
+  <insert enabled="test-accounts" match="username" if-exists="update">...</insert>
+</table>
+```
+
+```
+datadefender anonymize -r requirement.xml --enable student-id,test-accounts --disable keep-emails
+```
+
+Exclusions and inclusions can also be set on a single ```<column>```, where they decide whether that column's value is anonymized, and ```name``` is optional (defaulting to the column).  A row or value matching any ```<exclude>``` is skipped.  If there are any ```<include>``` elements, it must also match at least one of them.  Each element matches if any one of its attributes does:
+
+- ```equals="value"```: equal to the value (an empty value matches empty strings).
+- ```like="pattern"```: matches an SQL LIKE pattern.
+- ```in="a,b,c"```: one of the listed values, split on ```in-separator``` (default ```,```).
+- ```null="true"```: is NULL.
+
+```xml
+<exclusions>
+  <exclude name="username" in="admin,root"/>
+</exclusions>
+<inclusions>
+  <include name="status" equals="inactive"/>
+  <include name="email" like="%@example.com"/>
+</inclusions>
+```
+
+```xml
+<table name="users" primary-key="id">
+  <delete>
+    <where>last_login &lt; '2020-01-01'</where>
+    <exclusions>
+      <exclude name="username" in="admin,root"/>
+    </exclusions>
+  </delete>
+  <anonymize>
+    <columns>
+      ...
+    </columns>
+  </anonymize>
+  <insert match="username" if-exists="update">
+    <row>
+      <value column="username">test-admin</value>
+      <value column="role_id">1</value>
+      <value column="deleted_at" null="true"/>
+    </row>
+  </insert>
+</table>
+```
 
 Requirement Tester
 ------------------
@@ -474,95 +594,27 @@ Log4j2 includes a "JdbcAppender" that can be used to configure database logging.
 
 ``` mvn package -P database-logging ```
 
-Don't forget to include any additional drivers needed (in this case, both for logging and for DataDefender's operations):
+Don't forget to include any additional drivers needed (in this case, both for logging and for DataDefender's operations), for example:
 
-``` mvn package -P database-logging,mariadb,oracle ```
+``` mvn package -P database-logging,oracle ```
 
-The 'database-logging' maven profile will include org.apache.commons.commons-dbcp2 in the final shaded jar.  Otherwise, the commons-dbcp2.jar file could also be manually downloaded and copied to the 'lib' directory underneath the project's directory.
+The 'database-logging' maven profile will include org.apache.commons.commons-dbcp2 in the final shaded jar.  Otherwise, the commons-dbcp2.jar file could also be manually downloaded and copied to the install's 'lib' directory, or to a 'lib' directory in the project's directory.
 
 For log4j2 JdbcAppender configuration, please refer to the log4j2 documentation: [https://logging.apache.org/log4j/2.0/manual/appenders.html#JDBCAppender](https://logging.apache.org/log4j/2.0/manual/appenders.html#JDBCAppender).
 
 Additionally, a sample with database logging configured is available here: [sample_projects/database-logging](sample_projects/database-logging) with an example log4j2.properties file defined under it.
 
 
-Upgrading to 2.0
-----------------
+Requirement format 3.0
+----------------------
+Requirement files with ```<anonymizer-version>3.0</anonymizer-version>``` group what happens to a table into operations (see [Anonymizer](#anonymizer)).  2.0 files are still supported unchanged: the version in the file selects the schema it's validated against ([requirement-2.0.xsd](src/main/resources/com/strider/datadefender/requirement/file/requirement-2.0.xsd) or [requirement-3.0.xsd](src/main/resources/com/strider/datadefender/requirement/file/requirement-3.0.xsd)).  Requirement files generated by discovery are written as 3.0.
 
-#### Database configuration
-Database configuration has been moved from a properties file to command line arguments.  The command line arguments can be bundled in files for easy configuration, see [Using argument files](#using-argument-files) for more information.
+To convert a 2.0 file:
 
-The configuration options remain the same except:
-
- - 'vendor' is not required, datadefender will try to determine that from the provided jdbc connection url.  It's still provided as an option (which would allow using other jdbc drivers/urls and specifying a vendor to use for datadefender's queries, operations, etc...)
- - There's no need to specify a driver
-
-Example change:
-
-1.0 file:
-```
-vendor=mysql
-driver=com.mysql.jdbc.Driver
-username=root
-password=mypassword
-url=jdbc:mysql://localhost:3306/test
-```
-
-2.0 file:
-```
---username=root
---password
---url=jdbc:mysql://localhost:3306/test
-```
-
-(Leaving password without a value will cause the utility to prompt for a value interactively).
-
-Please review the command line help in the app itself, or in the readme under command headings for database configuration details.
-
-#### Column, data, and file discovery
-The main difference is the move from properties files to picocli argument configuration.  The easiest way to do that is use your existing properties file, and rename the property portion of each line to the corresponding argument.  For example:
-
-1.0 properties file for file discovery:
-```
-probability_threshold=0.5
-english_tokens=en-token.bin
-person=en-ner-person.bin
-location=en-ner-location.bin
-models=person,location,organization
-directories=/path/to/directory,/path/to/other/directory
-exclusions=jar,exe
-```
-
-Becomes the following in 2.0:
-```
--m location
--m person
---directory=/path/to/directory
---directory=/path/to/other/directory
---exclude-extension=jar
---exclude-extension=exe
-```
-
-Please review the help associated with each command as there are small differences (for example, there's no need to specify en-token.bin, it's the default if --token-model isn't provided with a custom file.  It's also not necessary to provide the files, they've been bundled in the jar file.  You can provide custom opennlp models with --model-file.
-
-#### Anonymization
-There are a couple of changes affecting anonymization (in addition to [database configuration](#database-configuration)):
-
-A new format and features for the requirements xml file.  See the [sample_project]([sample_projects/anonymizer/) for an example new format, and also the xml schema file [requirement.xsd]([src/main/resources/com/strider/datadefender/requirement/file/requirement.xsd).  Some of the high-level changes are:
-
-- Elements are now all lower-case, dash-separated.  ```<Column>``` becomes ```<column>```, ```NotLike``` becomes ```not-like```, e.g. ```<exclude name="col" not-like="example"/>```.
-- The top-level element is now ```<anonymizer xmlns="https://armenak.github.io/DataDefender/anonymizer">``` not ```<Requirement>```
-- Below the top-level element, ```<anonymizer-version>2.0</anonymizer-version>``` is now required, and must match the version in the xsd included in the jar file.  This will be updated as changes to the anonymizer happen that require new versions, so the correct version must be used on a requirement.xml file.
-- ```<Client>client name</Client>``` becomes ```<project>project name</project>```
-- ```<Version>``` becomes ```<project-version>``` for requirement file versioning.
-- ```<Column>``` ```IgnoreEmpty``` has been renamed to ```skip-empty``` and it's now "true" by default.
-- ```<Column>``` ```PKey``` attribute has been renamed to ```primary-key```
-- ```<Column>``` ```Where``` attribute is now an element ```<where>``` under ```<column>```.
-- ```<PrimaryKey>``` is now called ```<primary-key>```.
-- ```<column>``` must have a ```<plan>``` or ```<plan-ref>``` below it.  One or more ```<function>``` elements can exist below a ```<plan>``` (used to be ```<Function>``` under ```<Column>```).
-- The ```<function>``` element now has ```name``` and ```type``` (to optionally specify return type) attributes.  The ```name``` attribute refers to the fully-qualified name of the function (unless it's part of a class in a package defined under the top-level ```<autoresolve-classes>```), whereas before, the content of the ```<Function>``` tag specified the name of the function.
-- ```<Parameters><Parameter>``` no longer exists, instead ```<argument>``` tags specify an argument to be passed to a function.  The ```<argument>``` tag exists directly under ```<function>```.  A new attribute of the ```<argument>``` tag, ```pass-current-value``` passes the running value as the specified argument to the function.  The running value for the first function in a series of functions is the columns value.  Afterwords, it's the returned value from the call to the previous function.
-
-CoreFunctions has been split into a few different classes, and its package has been moved.  See the new classes here: [src/main/java/com/strider/datadefender/anonymizer/functions](src/main/java/com/strider/datadefender/anonymizer/functions).  Some functions have been removed entirely, for example randomInt, because apache commons can be used instead with RandomUtils.nextInt.
+- Change ```<anonymizer-version>``` to 3.0.
+- Wrap each table's ```<where>```, ```<exclusions>``` and ```<columns>``` in an ```<anonymize>``` element.  ```<primary-key>``` stays directly under ```<table>```.
+- A table listed more than once with different ```<where>``` clauses can become one ```<table>``` with several ```<anonymize>``` operations.
+- Move ```not-equals```, ```not-like``` and ```not-in``` attributes off ```<exclude>``` into ```<include>``` elements under ```<inclusions>```, as ```equals```, ```like``` and ```in```.  In 2.0 these were already treated as inclusions (a match on any of them is required), so the behaviour doesn't change.
 
 ## Features and issues
 Please report issues or ask for future requests here: https://github.com/armenak/DataDefender/issues

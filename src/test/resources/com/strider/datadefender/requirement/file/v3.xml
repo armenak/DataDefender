@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<anonymizer xmlns="https://armenak.github.io/DataDefender/anonymizer">
+  <anonymizer-version>3.0</anonymizer-version>
+  <project>Version Test</project>
+  <project-version>1.0</project-version>
+  <autoresolve-classes>
+    <package name="java.lang"/>
+  </autoresolve-classes>
+  <column-plans>
+    <plan id="constant">
+      <function name="String#valueOf">
+        <argument value="constant"/>
+      </function>
+    </plan>
+  </column-plans>
+  <tables>
+    <table name="users" primary-key="id">
+      <anonymize>
+        <where>username != 'admin'</where>
+        <exclusions>
+          <exclude name="username" in="root"/>
+        </exclusions>
+        <columns>
+          <column name="username">
+            <plan>
+              <function name="String#valueOf">
+                <argument value="user"/>
+              </function>
+            </plan>
+          </column>
+        </columns>
+      </anonymize>
+      <anonymize>
+        <columns>
+          <column name="notes">
+            <plan-ref ref-id="constant"/>
+          </column>
+        </columns>
+      </anonymize>
+    </table>
+  </tables>
+</anonymizer>
