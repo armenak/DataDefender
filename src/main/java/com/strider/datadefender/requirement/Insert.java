@@ -26,9 +26,9 @@ import jakarta.xml.bind.annotation.XmlAccessType;
 import jakarta.xml.bind.annotation.XmlAccessorType;
 import jakarta.xml.bind.annotation.XmlAttribute;
 import jakarta.xml.bind.annotation.XmlElement;
-import jakarta.xml.bind.annotation.XmlValue;
 
 import lombok.Data;
+import lombok.EqualsAndHashCode;
 import lombok.NoArgsConstructor;
 
 /**
@@ -76,46 +76,16 @@ public class Insert implements TableOperation {
 
     @XmlAccessorType(XmlAccessType.NONE)
     @Data
+    @EqualsAndHashCode(callSuper = true)
     @NoArgsConstructor
-    public static class Value {
+    public static class Value extends Literal {
 
         @XmlAttribute
         private String column;
 
-        @XmlAttribute(name = "null")
-        private boolean nullValue;
-
-        @XmlValue
-        private String text;
-
         public Value(final String column, final String text) {
+            super(text);
             this.column = column;
-            this.text = text;
-        }
-
-        /**
-         * Returns the value to insert: null if null="true", otherwise the
-         * element's content (empty for an empty element).
-         *
-         * @return
-         */
-        public String getInsertValue() {
-            if (nullValue) {
-                return null;
-            }
-            return text == null ? "" : text;
-        }
-
-        public void validate() throws RequirementException {
-            if (nullValue && text != null && !text.isEmpty()) {
-                throw new RequirementException(
-                    "An <insert> <value> for column " + column + " can't have null=\"true\" and content"
-                );
-            }
-        }
-
-        public void afterUnmarshal(final Unmarshaller unmarshaller, final Object parent) throws RequirementException {
-            validate();
         }
     }
 

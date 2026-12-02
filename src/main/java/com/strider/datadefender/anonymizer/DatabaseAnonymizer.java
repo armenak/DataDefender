@@ -43,6 +43,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.LinkedList;
 import java.util.List;
@@ -292,6 +293,70 @@ public class DatabaseAnonymizer implements IAnonymizer {
     }
 
     /**
+     * Returns true if every column of the passed anonymize operation is set
+     * to a constant without per-row conditions (exclusions, inclusions or
+     * skip-empty), so it can run as a single UPDATE.
+     *
+     * @param anonymize
+     * @return
+     */
+    boolean isSetBased(final Anonymize anonymize) {
+        return anonymize.getColumns().stream().allMatch((c) ->
+            c.isConstant()
+            && c.getExclusions().isEmpty()
+            && CollectionUtils.isEmpty(c.getInclusions())
+        );
+    }
+
+    /**
+     * Sets the constant columns of the passed anonymize operation with a
+     * single UPDATE limited by its where clause, exclusions and inclusions.
+     *
+     * @param table
+     * @param anonymize
+     * @throws DatabaseException
+     */
+    private void updateConstants(final Table table, final Anonymize anonymize) throws DatabaseException {
+
+        final Map<String, Column> columns = new LinkedHashMap<>();
+        for (final Column column : anonymize.getColumns()) {
+            columns.putIfAbsent(column.getName(), column);
+        }
+        final List<String> params = new LinkedList<>();
+        final String whereClause = getWhereClause(
+            anonymize.getWhere(), anonymize.getExclusions(), anonymize.getInclusions(), params
+        );
+        final String sql = "UPDATE " + table.getName() + " SET "
+            + String.join(" = ?, ", columns.keySet()) + " = ?" + whereClause;
+        log.info("Table [{}]. Setting constant values ...", table.getName());
+        log.debug("Updating with: {}", sql);
+
+        final Connection updateCon = dbFactory.getUpdateConnection();
+        try (PreparedStatement stmt = updateCon.prepareStatement(sql)) {
+            int paramIndex = 1;
+            for (final Column column : columns.values()) {
+                final Object value = column.getConstantValue();
+                if (value == null) {
+                    stmt.setNull(paramIndex, Types.NULL);
+                } else {
+                    stmt.setObject(paramIndex, value);
+                }
+                ++paramIndex;
+            }
+            for (final String param : params) {
+                stmt.setString(paramIndex, param);
+                ++paramIndex;
+            }
+            final int updated = stmt.executeUpdate();
+            updateCon.commit();
+            log.info("Table [{}]. Updated {} rows", table.getName(), updated);
+        } catch (SQLException ex) {
+            log.error(ex.toString());
+            throw new DatabaseException("Exception updating table " + table.getName(), ex);
+        }
+    }
+
+    /**
      * Returns the SQL type of each passed column, read from the table's
      * metadata so values can be converted by the driver.
      *
@@ -346,7 +411,7 @@ public class DatabaseAnonymizer implements IAnonymizer {
                 int paramIndex = 1;
                 for (final Insert.Value value : row.getValues()) {
                     final int sqlType = types.get(value.getColumn());
-                    final String insertValue = value.getInsertValue();
+                    final String insertValue = value.getLiteralValue();
                     if (insertValue == null) {
                         stmt.setNull(paramIndex, sqlType);
                     } else {
@@ -491,7 +556,7 @@ public class DatabaseAnonymizer implements IAnonymizer {
 
             log.debug("Invoking column plan for {}", columnName);
             anonymized.add(columnName);
-            final Object colValue = column.invokeFunctionChain(row);
+            final Object colValue = column.getNewValue(row);
             log.debug("colValue = " + colValue);
             log.debug("type= " + (colValue != null ? colValue.getClass() : "null"));
             if (colValue == null) {
@@ -634,7 +699,12 @@ public class DatabaseAnonymizer implements IAnonymizer {
                 if (operation instanceof Delete) {
                     deleteRows(reqTable, (Delete) operation);
                 } else if (operation instanceof Anonymize) {
-                    anonymizeTable(reqTable, (Anonymize) operation);
+                    final Anonymize anonymize = (Anonymize) operation;
+                    if (isSetBased(anonymize)) {
+                        updateConstants(reqTable, anonymize);
+                    } else {
+                        anonymizeTable(reqTable, anonymize);
+                    }
                 } else if (operation instanceof Insert) {
                     insertRows(reqTable, (Insert) operation);
                 } else {

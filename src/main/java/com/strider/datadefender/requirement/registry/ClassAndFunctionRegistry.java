@@ -118,7 +118,8 @@ public class ClassAndFunctionRegistry {
     private static Stream<Column> getColumns(final Requirement requirements) {
         return requirements.getTables().stream()
             .flatMap((t) -> t.getOperations(Anonymize.class).stream())
-            .flatMap((a) -> a.getColumns().stream());
+            .flatMap((a) -> a.getColumns().stream())
+            .filter((c) -> c.getResolvedPlan() != null);
     }
 
     public void registerFunctions(Requirement requirements)

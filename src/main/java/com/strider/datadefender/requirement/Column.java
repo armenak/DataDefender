@@ -74,6 +74,9 @@ public class Column {
     @XmlElement(name = "plan-ref")
     private PlanRef planRef;
 
+    @XmlElement(name = "value")
+    private Literal value;
+
     public Column() {
     }
 
@@ -115,6 +118,52 @@ public class Column {
             return planRef.getRef();
         }
         return plan;
+    }
+
+    /**
+     * Returns true if the column is set to a literal &lt;value&gt; rather than
+     * by a plan.
+     *
+     * @return
+     */
+    public boolean isConstant() {
+        return value != null;
+    }
+
+    /**
+     * Returns the column's literal value converted to its type, or null.
+     *
+     * @return
+     */
+    public Object getConstantValue() {
+        final String literal = value.getLiteralValue();
+        if (literal == null) {
+            return null;
+        }
+        return ConvertUtils.convert(literal, type);
+    }
+
+    /**
+     * Returns the new value for the column: its constant value, or the result
+     * of its plan's function chain.
+     *
+     * @param rs
+     * @return
+     * @throws SQLException
+     * @throws IllegalAccessException
+     * @throws InvocationTargetException
+     * @throws InstantiationException
+     */
+    public Object getNewValue(ResultSet rs)
+        throws SQLException,
+        IllegalAccessException,
+        InvocationTargetException,
+        InstantiationException {
+
+        if (isConstant()) {
+            return getConstantValue();
+        }
+        return invokeFunctionChain(rs);
     }
 
     /**

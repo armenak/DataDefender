@@ -92,6 +92,23 @@ public class LoaderFormatTest {
     }
 
     @Test
+    public void testConstantColumnValues() throws Exception {
+        final List<Column> columns = load("constant-values.xml").getTables().get(0)
+            .getOperations(Anonymize.class).get(0).getColumns();
+
+        assertTrue(columns.get(0).isConstant());
+        assertNull(columns.get(0).getResolvedPlan());
+        assertEquals("changed", columns.get(0).getConstantValue());
+        assertEquals(18, columns.get(1).getConstantValue());
+        assertNull(columns.get(2).getConstantValue());
+    }
+
+    @Test
+    public void testRejectsNullConstantWithContent() {
+        assertThrows(JAXBException.class, () -> load("constant-null-with-content.xml"));
+    }
+
+    @Test
     public void testVersion3RejectsNotAttributes() {
         assertThrows(JAXBException.class, () -> load("v3-not-equals.xml"));
     }

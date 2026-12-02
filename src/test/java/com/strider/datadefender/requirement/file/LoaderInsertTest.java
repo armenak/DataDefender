@@ -49,13 +49,13 @@ public class LoaderInsertTest {
         assertEquals(List.of("username", "notes", "deleted_at", "role_id"), insert.getColumnNames());
 
         final List<Insert.Value> first = insert.getRows().get(0).getValues();
-        assertEquals("test-admin", first.get(0).getInsertValue());
-        assertEquals("", first.get(1).getInsertValue());
-        assertNull(first.get(2).getInsertValue());
+        assertEquals("test-admin", first.get(0).getLiteralValue());
+        assertEquals("", first.get(1).getLiteralValue());
+        assertNull(first.get(2).getLiteralValue());
 
         final List<Insert.Value> second = insert.getRows().get(1).getValues();
-        assertEquals(" test-user ", second.get(0).getInsertValue());
-        assertEquals("2", second.get(1).getInsertValue());
+        assertEquals(" test-user ", second.get(0).getLiteralValue());
+        assertEquals("2", second.get(1).getLiteralValue());
     }
 
     @Test

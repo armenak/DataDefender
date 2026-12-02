@@ -154,12 +154,9 @@
               <function name="Bio#randomUser" />
             </plan>
           </column>
+          <!-- a literal value instead of a plan; <value null="true"/> sets NULL -->
           <column name="password">
-            <plan>
-              <function name="String#valueOf">
-                <argument value="ae2b1fca515949e5d54fb22b8ed95575"/>
-              </function>
-            </plan>
+            <value>ae2b1fca515949e5d54fb22b8ed95575</value>
           </column>
         </columns>
       </anonymize>

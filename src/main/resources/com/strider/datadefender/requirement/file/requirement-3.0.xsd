@@ -108,11 +108,18 @@
       <xs:element name="value" type="insert-value" maxOccurs="unbounded"/>
     </xs:sequence>
   </xs:complexType>
-  <xs:complexType name="insert-value">
+  <!-- null="true" excluding content is checked in Literal#validate -->
+  <xs:complexType name="literal">
     <xs:simpleContent>
       <xs:extension base="xs:string">
-        <xs:attribute name="column" type="xs:string" use="required"/>
         <xs:attribute name="null" type="xs:boolean" default="false"/>
+      </xs:extension>
+    </xs:simpleContent>
+  </xs:complexType>
+  <xs:complexType name="insert-value">
+    <xs:simpleContent>
+      <xs:extension base="literal">
+        <xs:attribute name="column" type="xs:string" use="required"/>
       </xs:extension>
     </xs:simpleContent>
   </xs:complexType>
@@ -155,6 +162,7 @@
         <xs:choice>
           <xs:element name="plan" type="plan"/>
           <xs:element name="plan-ref" type="plan-ref"/>
+          <xs:element name="value" type="literal"/>
         </xs:choice>
       </xs:sequence>
       <xs:attribute name="name" type="xs:string" use="required"/>

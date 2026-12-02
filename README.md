@@ -437,7 +437,7 @@ In this mode, data anonymization is performed on the database based on the requi
 
 Each ```<table>``` lists one or more operations, run in the order they appear:
 
-- ```<anonymize>``` anonymizes the ```<columns>``` under it, limited to rows matching its optional ```<where>``` and not matching its ```<exclusions>```.
+- ```<anonymize>``` anonymizes the ```<columns>``` under it, limited to rows matching its optional ```<where>``` and not matching its ```<exclusions>```.  A column is set by a ```<plan>``` or ```<plan-ref>```, or to a literal with ```<value>text</value>``` (converted to the column's ```type```), or to NULL with ```<value null="true"/>```.  When every column in an ```<anonymize>``` is a literal with ```skip-empty="false"``` and no column exclusions or inclusions, it runs as a single ```UPDATE``` statement, which is much faster on large tables and doesn't need a primary key.
 - ```<delete>``` deletes the rows matching its ```<where>``` and not matching its ```<exclusions>``` (rows matching an exclusion are kept).  An empty ```<delete/>``` is rejected; use ```<delete all="true"/>``` to delete every row.
 - ```<insert>``` inserts the ```<row>``` elements under it, in order and in one transaction that's rolled back if a row fails.  Each ```<value column="name">``` holds a literal value, converted by the JDBC driver to the column's type; ```<value column="name" null="true"/>``` inserts NULL, and columns left out of a row get their default.  Put an ```<insert>``` after any ```<anonymize>``` to keep its rows from being anonymized, and after a ```<delete>``` of the same rows to make re-running the file safe.
 
