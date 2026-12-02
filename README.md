@@ -10,6 +10,7 @@ Table of content
 - [Purpose](#purpose)
 - [Features](#features)
 - [Prerequisites](#prerequisites)
+- [Installation](#installation)
 - [Build from source](#build-from-source)
 - [Including JDBC Drivers](#including-jdbc-drivers)
 - [Extensions](#extensions)
@@ -48,19 +49,35 @@ Features
 
 Prerequisites
 ----------------
-1. JDK 21+
-2. Maven 3.6.3+
+1. Java 21+
+2. Maven 3.6.3+ (only to build from source)
+
+Installation
+------------
+Download ```DataDefender-<version>.zip``` or ```DataDefender-<version>.tar.gz``` from the [releases page](https://github.com/armenak/DataDefender/releases) and unpack it anywhere.  The install contains a ```bin``` directory with the ```datadefender``` and ```datadefender.bat``` launchers, and a ```lib``` directory with DataDefender.jar.
+
+Add the ```bin``` directory to your PATH, or link the launcher from a directory that's already on it:
+
+```
+ln -s /path/to/DataDefender-3.0.0/bin/datadefender ~/.local/bin/datadefender
+```
+
+The launcher finds the install by following that link.  If you copy the script somewhere instead, set the ```DATADEFENDER_HOME``` environment variable to the install directory.
+
+Projects then only need their own files (argument files, requirement files and so on), and ```datadefender``` is run from the project's directory.  See [Extensions](#extensions) for project-specific ```extensions``` and ```lib``` directories.
 
 Build from source
 -----------------
-1. Download ZIP file and unzip in a directory of your choice, or clone repo
+1. Clone the repository, or download and unpack its source
 2. cd {dir}/DataDefender/
 3. mvn package
-4. DataDefender.jar will be located in "target" directory {dir}/DataDefender/target/
+4. The install is created at ```target/DataDefender-<version>/```, with ```.zip``` and ```.tar.gz``` archives of it alongside.  The install can be run in place or copied anywhere.
 
 Including JDBC Drivers
 -----------------
-JDBC drivers are included as optional dependencies included in maven profiles that can be activated.  Valid options are:
+Release downloads include the MariaDB, PostgreSQL and SQL Server drivers.  The MariaDB driver also connects to most MySQL servers.  The MySQL Connector/J and Oracle drivers aren't included because of their licenses: download the driver's jar file and copy it into the install's ```lib``` directory to use it from every project, or into a ```lib``` directory in a project's directory to use it only there.
+
+When building from source, drivers are included as optional dependencies in maven profiles that can be activated.  Valid options are:
 
 - mariadb
 - mysql
@@ -80,13 +97,18 @@ mvn package -Djdbc-drivers-all
 mvn package -P oracle
 ```
 
-Alternatively, the JDBC drivers can be included as jar files in a 'lib' folder under your project folder (where the jar and scripts are copied to).
+Release builds use ```mvn package -P mariadb,postgresql,sqlserver```.
 
 Note: sqlite-jdbc is included always for file discovery.
 
 Extensions
 ------------
-Additional jar files/classes can be added under an 'extensions' directory in the current working directory.  The default 'datadefender' scripts copied to the target directory adds classes/jar files under 'extensions' to the classpath.  The 'extensions' directory is meant to house extensions for a project, for example additional anonymization or discovery routines, etc... additional libraries required may be included more appropriately in a 'lib' directory.
+The ```datadefender``` launcher adds two directories from the current working directory (normally a project's directory) to the classpath, so a project can carry its own code and libraries:
+
+- ```extensions```: jar files and classes that extend DataDefender for the project, for example additional anonymization or discovery routines.
+- ```lib```: additional jar files, such as a JDBC driver or libraries an extension needs.
+
+Jar files in the install's own ```lib``` directory are available to every project.
 
 See [sample_projects/anonymizer/]([sample_projects/anonymizer/) for an example.
 
@@ -96,7 +118,7 @@ We encourage you to contribute to DataDefender! Please check out the [Contributi
 
 How to run
 ----------
-The toolkit is implemented as a command line program. To run it first build the application as above (mvn package). This will generate an executable jar file in the "target" directory. For your convenience executable 'sh' and 'bat' files are created as well.  You may need to adjust permissions for the executable shell script (chmod +x datadefender). Once this has been done you can get help by running 'datadefender' or 'datadefender.bat' in your shell/command prompt:
+The toolkit is implemented as a command line program.  Once it's [installed](#installation), you can get help by running 'datadefender' or 'datadefender.bat' in your shell/command prompt:
 
 ``` datadefender help ```
 
@@ -539,7 +561,7 @@ Don't forget to include any additional drivers needed (in this case, both for lo
 
 ``` mvn package -P database-logging,mariadb,oracle ```
 
-The 'database-logging' maven profile will include org.apache.commons.commons-dbcp2 in the final shaded jar.  Otherwise, the commons-dbcp2.jar file could also be manually downloaded and copied to the 'lib' directory underneath the project's directory.
+The 'database-logging' maven profile will include org.apache.commons.commons-dbcp2 in the final shaded jar.  Otherwise, the commons-dbcp2.jar file could also be manually downloaded and copied to the install's 'lib' directory, or to a 'lib' directory in the project's directory.
 
 For log4j2 JdbcAppender configuration, please refer to the log4j2 documentation: [https://logging.apache.org/log4j/2.0/manual/appenders.html#JDBCAppender](https://logging.apache.org/log4j/2.0/manual/appenders.html#JDBCAppender).
 
