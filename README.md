@@ -1,5 +1,4 @@
 [![License](http://img.shields.io/:license-apache-blue.svg?style=flat-square)](http://www.apache.org/licenses/LICENSE-2.0.html)
-[![Build Status](https://travis-ci.org/armenak/DataDefender.svg?branch=master)](https://travis-ci.org/armenak/DataDefender)
 [![Scrutinizer Code Quality](https://scrutinizer-ci.com/g/armenak/DataDefender/badges/quality-score.png?b=master)](https://scrutinizer-ci.com/g/armenak/DataDefender/?branch=master)
 [![Code Coverage](https://scrutinizer-ci.com/g/armenak/DataDefender/badges/coverage.png?b=master)](https://scrutinizer-ci.com/g/armenak/DataDefender/?branch=master)
 
