@@ -238,7 +238,7 @@ public class DatabaseAnonymizer implements IAnonymizer {
      * @return the columns value
      * @throws SQLException
      */
-    private boolean isExcludedColumn(final ResultSet row, final Column column) throws SQLException {
+    boolean isExcludedColumn(final ResultSet row, final Column column) throws SQLException {
 
         final String columnName = column.getName();
 
@@ -253,6 +253,8 @@ public class DatabaseAnonymizer implements IAnonymizer {
                 final String lk = exc.getLike();
                 final String neq = exc.getNotEquals();
                 final String nlk = exc.getNotLike();
+                final List<String> in = exc.getExcludeInList();
+                final List<String> nin = exc.getExcludeNotInList();
                 final boolean nl = exc.isExcludeNull();
                 if (name == null || name.length() == 0) {
                     name = columnName;
@@ -269,6 +271,9 @@ public class DatabaseAnonymizer implements IAnonymizer {
                         return true;
                     }
                 }
+                if (in.contains(testValue)) {
+                    return true;
+                }
 
                 if (neq != null) {
                     hasInclusions = true;
@@ -280,6 +285,12 @@ public class DatabaseAnonymizer implements IAnonymizer {
                     hasInclusions = true;
                     final LikeMatcher matcher = new LikeMatcher(nlk);
                     if (matcher.matches(testValue)) {
+                        passedInclusion = true;
+                    }
+                }
+                if (!nin.isEmpty()) {
+                    hasInclusions = true;
+                    if (nin.contains(testValue)) {
                         passedInclusion = true;
                     }
                 }
