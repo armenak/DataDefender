@@ -1031,6 +1031,7 @@ public class DatabaseAnonymizer implements IAnonymizer {
         try (Statement stmt = updateCon.createStatement()) {
             stmt.execute(execute.getSql());
             updateCon.commit();
+            System.out.println("Executed: " + StringUtils.normalizeSpace(execute.getSql()));
         } catch (SQLException ex) {
             log.error(ex.toString());
             throw new DatabaseException("Exception executing statement: " + execute.getSql(), ex);
