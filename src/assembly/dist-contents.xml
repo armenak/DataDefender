@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component
+  xmlns="http://maven.apache.org/ASSEMBLY-COMPONENT/2.2.0"
+  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+  xsi:schemaLocation="http://maven.apache.org/ASSEMBLY-COMPONENT/2.2.0 https://maven.apache.org/xsd/assembly-component-2.2.0.xsd"
+>
+  <fileSets>
+    <fileSet>
+      <directory>src/run-scripts</directory>
+      <outputDirectory>bin</outputDirectory>
+      <includes>
+        <include>datadefender</include>
+      </includes>
+      <fileMode>0755</fileMode>
+      <lineEnding>unix</lineEnding>
+    </fileSet>
+    <fileSet>
+      <directory>src/run-scripts</directory>
+      <outputDirectory>bin</outputDirectory>
+      <includes>
+        <include>datadefender.bat</include>
+      </includes>
+      <lineEnding>dos</lineEnding>
+    </fileSet>
+  </fileSets>
+
+  <files>
+    <file>
+      <source>${project.build.directory}/${project.build.finalName}.jar</source>
+      <outputDirectory>lib</outputDirectory>
+    </file>
+    <file>
+      <source>LICENSE</source>
+    </file>
+    <file>
+      <source>README.md</source>
+    </file>
+  </files>
+</component>
